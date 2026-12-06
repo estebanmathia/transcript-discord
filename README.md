@@ -5,6 +5,10 @@ auteur **sur votre ordinateur** (Whisper, sans service externe) et produit un
 fichier texte par session, envoyé dans le salon textuel à la fin. En option,
 il illustre les parties de jeu de rôle avec des images générées localement.
 
+Il propose aussi une [économie et des mini-jeux](#économie-et-mini-jeux) repris
+du bot « La Direction » : monnaie virtuelle, gains quotidiens, duels, jeux de
+hasard, classement, quêtes du jour et profils.
+
 ## Installation
 
 Il faut Node.js 22.12 ou plus récent et un bot Discord. Aucune clé d'API n'est
@@ -14,15 +18,15 @@ nécessaire.
    créez une application. Dans son onglet **Bot**, cliquez sur
    **Réinitialiser le token** et copiez le token, puis activez l'intention
    privilégiée **Message Content Intent** et enregistrez.
-2. Dans l'onglet **OAuth2**, cochez `bot` dans le générateur d'URL, puis les
-   permissions **Voir les salons**, **Envoyer des messages**,
-   **Intégrer des liens** (pour afficher les résultats de dés),
-   **Joindre des fichiers**, **Voir les anciens messages** (indispensable pour
-   répondre aux commandes) et **Se connecter**. Ouvrez l'URL générée pour
-   inviter le bot sur le serveur. L'URL équivalente est
-   `https://discord.com/oauth2/authorize?client_id=VOTRE_ID&permissions=1166336&scope=bot`.
-   Si le bot est déjà sur le serveur, ajoutez simplement **Intégrer des liens**
-   à son rôle.
+2. Dans l'onglet **OAuth2**, cochez `bot` et `applications.commands` dans le
+   générateur d'URL, puis les permissions **Voir les salons**,
+   **Envoyer des messages**, **Intégrer des liens** (résultats de dés, profils,
+   classements…), **Joindre des fichiers**, **Voir les anciens messages**
+   (indispensable pour répondre aux commandes) et **Se connecter**. Ouvrez l'URL
+   générée pour inviter le bot sur le serveur. L'URL équivalente est
+   `https://discord.com/oauth2/authorize?client_id=VOTRE_ID&permissions=1166336&scope=bot+applications.commands`.
+   Si le bot est déjà sur le serveur, rouvrez simplement cette URL : elle
+   ajoute les commandes slash sans retirer le bot.
 3. Installez les dépendances avec `npm ci`.
 4. Configurez le token et démarrez le bot :
 
@@ -46,7 +50,11 @@ Ne partagez pas ce token et ne l'ajoutez pas au dépôt.
 Au premier démarrage, le modèle Whisper (`onnx-community/whisper-large-v3-turbo`,
 environ 1,6 Go) est téléchargé depuis Hugging Face dans le dossier `models/` ;
 les démarrages suivants fonctionnent hors ligne. Le bot affiche
-« Modèle de transcription prêt. » puis se connecte à Discord.
+« Modèle de transcription prêt. », se connecte à Discord puis enregistre ses
+commandes slash (« 33 commandes slash enregistrées. »). Discord peut mettre
+quelques minutes à les afficher la première fois ; pour tester, définissez
+`COMMANDS_GUILD_ID` avec l'identifiant de votre serveur : les commandes y sont
+alors disponibles immédiatement.
 
 ### Configuration
 
@@ -58,16 +66,18 @@ Ces variables d'environnement sont facultatives :
 | `WHISPER_MODEL` | `onnx-community/whisper-large-v3-turbo` | Modèle Whisper ONNX de Hugging Face. Sur processeur, `onnx-community/whisper-small` est bien plus rapide. |
 | `WHISPER_LANGUAGE` | `french` | Langue parlée (`english`, `german`…). |
 | `TRANSCRIPTS_DIR` | `transcripts` | Dossier des fichiers de transcription, relatif au projet. |
+| `COMMANDS_GUILD_ID` | aucun | Identifiant d'un serveur : les commandes slash n'y sont enregistrées que là, mais immédiatement (pratique pour tester). |
 
 Si le démarrage échoue avec `dml` (pas de carte graphique compatible),
 utilisez `WHISPER_DEVICE=cpu` avec le modèle `onnx-community/whisper-small`.
 
 ## Utilisation
 
-Rejoignez un salon vocal, puis envoyez `!transcription rejoindre` dans le salon
-textuel où le fichier doit être envoyé. Envoyez `!transcription quitter`
-depuis ce même salon vocal pour arrêter. Une seule transcription peut être
-active par serveur.
+Rejoignez un salon vocal, puis utilisez `/transcription rejoindre` (ou envoyez
+`!transcription rejoindre`) dans le salon textuel où le fichier doit être
+envoyé. Utilisez `/transcription quitter` (ou `!transcription quitter`) depuis
+ce même salon vocal pour arrêter. Une seule transcription peut être active par
+serveur.
 
 Les interventions sont découpées après une seconde de silence ou au bout de
 60 secondes. Le fichier, nommé d'après la date et le salon vocal (par exemple
@@ -91,7 +101,8 @@ La reconnaissance vocale peut comporter des erreurs.
 ## Lancer les dés
 
 Envoyez `!roll` (ou `!r`) suivi d'une notation de dés dans n'importe quel salon
-textuel du serveur, avec ou sans transcription en cours :
+textuel du serveur, avec ou sans transcription en cours. La commande slash
+`/roll notation:2d12+2` fait la même chose :
 
 | Commande | Effet |
 | --- | --- |
@@ -121,8 +132,24 @@ statistiques de chaque joueur (nombre de jets, 20 et 1 naturels, meilleur jet)
 et un graphique de leur chance moyenne. La chance d'un jet est sa position entre
 le minimum et le maximum possibles : 50 % correspond au résultat moyen attendu.
 Le graphique est aussi enregistré dans `transcripts/`, par exemple
-`transcripts/2026-11-21_15-02-10_Général_des.png`. Les jets faits hors
-transcription ne sont pas comptés.
+`transcripts/2026-11-21_15-02-10_Général_des.png`. Ce bilan de fin de séance
+ne compte que les jets faits pendant la transcription.
+
+### Statistiques de dés
+
+Chaque jet du serveur, en séance ou non, est enregistré dans la base du bot.
+Les statistiques sont consultables à tout moment :
+
+| Commande | Effet |
+| --- | --- |
+| `/des stats [membre] [periode]` | Fiche d'un membre : nombre de jets (dont en séance), chance moyenne et rang, répartition des paliers, 20 et 1 naturels comparés aux 5 % attendus, moyenne du d20 (10,5 attendu), meilleur et pire jet, notation favorite. |
+| `/des classement [periode]` | Classement de chance du serveur, avec le même graphique qu'en fin de séance ; il faut au moins 10 jets pour être classé. |
+| `/des historique [membre]` | Les 10 derniers jets d'un membre (🎙️ : jet fait pendant une transcription). |
+
+`/profil` affiche aussi un résumé des dés et des titres : **Béni des dés** et
+**Maudit des dés** (meilleure et pire chance moyenne parmi les membres d'au moins
+10 jets), **Roi du critique** (le plus de 20 naturels), **Abonné au 1** (le plus
+de 1 naturels) et **Lanceur compulsif** (le plus de jets, 10 au minimum).
 
 ## Illustrations de jeu de rôle (optionnel)
 
@@ -139,9 +166,9 @@ mentionnée dans celle-ci :
 
 Le bot vérifie au plus une fois par minute s'il faut illustrer, avec au moins
 `AUTO_IMAGE_MINUTES` minutes entre deux images automatiques. Depuis le salon
-vocal, `!transcription image` illustre aussitôt la scène en cours ; ajoutez une
-indication pour orienter l'image, par exemple
-`!transcription image Borin face au dragon`.
+vocal, `/transcription image` (ou `!transcription image`) illustre aussitôt la
+scène en cours ; ajoutez une indication pour orienter l'image, par exemple
+`/transcription image indication:Borin face au dragon`.
 
 Deux serveurs locaux sont nécessaires ; sans eux, la transcription fonctionne
 normalement et le bot signale au démarrage que les illustrations sont
@@ -193,6 +220,98 @@ Discord) et les lieux importants. Le fichier est relu avant chaque illustration.
 | `IMAGE_STYLE` | `fantasy illustration, digital painting, dramatic lighting, highly detailed` | Style ajouté à chaque description d'image. |
 | `CAMPAIGN_FILE` | `campagne.txt` | Fichier de contexte de campagne, relatif au projet. |
 
+## Économie et mini-jeux
+
+Chaque serveur a sa propre économie : une monnaie virtuelle (des « pièces » 🪙
+par défaut), des gains réguliers, des jeux pour la miser et des statistiques.
+Tout passe par des commandes slash ; `/aide` liste les modules et
+`/aide module:Jeux` détaille un module. Un compte est créé à la première
+commande ; il démarre à 0, commencez donc par `/daily`.
+
+La **banque** du serveur est le compte du bot : elle reçoit les amendes et une
+part de chaque `/heure`, et paie les récompenses des admins et la loterie.
+
+### Gains
+
+| Commande | Effet |
+| --- | --- |
+| `/daily` | 50 pièces, une fois par jour ; `chanceux:True` donne entre 0 et 100 à la place. |
+| `/heure` | 10 pièces, une fois par heure ; 4 pièces vont en plus à la cagnotte de la loterie. |
+| `/avent` | Entre 50 et 100 pièces par jour, en décembre seulement. |
+| `/vendredi13` | Entre 0 et 10 000 pièces, une fois, les vendredis 13. |
+| `/payer membre montant` | Donne de l'argent à un membre. |
+| `/payer-hasard montant` | Offre de l'argent au premier membre qui clique sur le bouton. |
+| `/securite` | Définit un mot de passe : tout paiement d'au moins X % du solde devra être confirmé. |
+
+La loterie a lieu chaque jour à `LOTTERY_TIME` (18 h par défaut), ou dès que le
+bot tourne après cette heure : la cagnotte du jour revient à un membre tiré au
+sort, avec un ticket par `/heure` récupérée dans la journée. Le résultat est
+annoncé dans le salon d'annonces.
+
+### Jeux
+
+| Commande | Effet |
+| --- | --- |
+| `/bounto [mise]` | Quatre boutons, un seul gagnant : trouvé, vous gagnez 2× la mise ; raté, vous la perdez. Mise de 20 par défaut, 5 au minimum. |
+| `/roulette [type]` | Machine à sous. Classique : 5 pièces pour gagner 0, 5, 10 ou 25 (60/20/13/7 %). Max : 10 pièces pour 1 % de chances de gagner 1 000. |
+| `/justeprix [max]` | Devinez un nombre entre 0 et `max` (100 par défaut) : le gain vaut la moitié de `max` au premier essai et diminue de moitié à chaque essai raté, qui coûte 2 pièces + 1 par centaine de `max`. |
+
+### Duels
+
+| Commande | Effet |
+| --- | --- |
+| `/duel [adversaire] [mise]` | Pile ou face : le gagnant empoche la mise de l'autre. Sans adversaire, le premier qui relève le défi joue. |
+| `/pfc [adversaire] [mise]` | Pierre-feuille-ciseaux ; chacun choisit en secret. Égalité : personne ne paie. |
+| `/battleroyale [mise]` | Chacun mise ; un gagnant tiré au sort remporte les mises des autres. L'organisateur lance le tirage, ou il a lieu après une minute sans nouvel inscrit. |
+
+Le défi attend une réponse pendant 30 secondes. La mise par défaut est de 20 et
+chaque joueur doit pouvoir la payer.
+
+### Profil, classement et quêtes
+
+| Commande | Effet |
+| --- | --- |
+| `/profil [membre] [complet]` | Titres, description, rang et solde ; `complet:True` ajoute les statistiques de chaque jeu (victoires, gains moyens, médians, séries…). |
+| `/detail [membre] [type]` | Statistiques d'un type de transaction et bilan face à chaque membre. |
+| `/solde [membre]` | Solde d'un membre. |
+| `/classement [tous]` | Les 5 membres les plus riches (avec le bilan du jour et leur part de la richesse du serveur), puis votre place. |
+| `/graphique [membre] [periode] [type]` | Courbes d'évolution des gains (8 membres au plus : les plus actifs). |
+| `/quetes` | Vos trois quêtes du jour, leur progression et leur récompense. |
+| `/description texte` | Change la description de votre profil (100 pièces). |
+| `/couleur #RRGGBB` | Change la couleur de votre profil (50 pièces). |
+
+Les quêtes sont tirées chaque jour pour chaque membre qui a un compte (par
+exemple : gagner 5 duels contre un membre désigné, jouer 10 fois à la
+roulette, donner 200 pièces). La récompense est versée dès que la quête est
+accomplie, et annoncée dans le salon d'annonces.
+
+### Administration
+
+Ces commandes demandent la permission **Gérer le serveur** (les serveurs peuvent
+ajuster qui les voit dans **Paramètres du serveur → Intégrations**) :
+
+| Commande | Effet |
+| --- | --- |
+| `/config voir` | Réglages actuels. |
+| `/config salon type salon` | Choisit le salon des **annonces** (loterie, quêtes accomplies, fun fact), des **idées** ou des **bugs** ; sans salon, le réglage est retiré. |
+| `/config role-jeux [role]` | Rôle mentionné pour les défis ouverts (`/duel` sans adversaire, `/battleroyale`, `/payer-hasard`…). |
+| `/amende membre` | Amende progressive versée à la banque : 3 pièces, puis ×1,5 à chaque nouvelle amende du jour. Un membre endetté est bloqué. |
+| `/annuler-amende membre` | Annule et rembourse la dernière amende du jour. |
+| `/debloquer membre` | Débloque un compte bloqué après une dette. |
+| `/recompense membre montant` | Récompense un membre avec l'argent de la banque. |
+
+Tout le monde peut proposer une idée avec `/idee` ou signaler un bug avec
+`/bug` : le message est transmis dans le salon configuré. Au démarrage, le bot
+publie aussi une « info inutile du jour » dans le salon d'annonces.
+
+| Variable | Par défaut | Rôle |
+| --- | --- | --- |
+| `CURRENCY_NAME` | `pièces` | Nom de la monnaie. |
+| `CURRENCY_EMOJI` | `🪙` | Emoji affiché après chaque montant. |
+| `LOTTERY_TIME` | `18:00` | Heure de la loterie quotidienne (heure de l'ordinateur) ; `off` la désactive. |
+| `FUN_FACT` | `on` | `off` désactive l'info inutile publiée au démarrage. |
+| `ECONOMY_DB` | `data/economie.sqlite` | Base de données de l'économie, relative au projet. |
+
 ## Confidentialité
 
 **Informez tous les participants et obtenez leur consentement avant de démarrer
@@ -204,23 +323,64 @@ fichiers de transcription et les images sont conservés dans le dossier
 `transcripts/` (exclu de Git) et publiés dans le salon Discord choisi, où ils
 restent soumis à ses permissions et à sa politique de conservation.
 
+L'économie (comptes, noms affichés, transactions, quêtes, réglages) et les jets
+de dés (notation, motif, résultat, date) sont stockés
+localement dans `data/economie.sqlite` (exclu de Git). Les mots de passe de
+`/securite` y sont hachés, mais la fenêtre de saisie de Discord ne les masque
+pas : n'utilisez pas un vrai mot de passe. Seule l'info inutile du jour contacte
+des services externes (uselessfacts.jsph.pl et Google Traduction) ; elle
+n'envoie aucune donnée des membres et se désactive avec `FUN_FACT=off`.
+
 ## Structure du code
 
 Chaque dossier regroupe un domaine, pour retrouver rapidement où modifier quelque chose :
 
 ```text
 src/
-├── index.js               démarrage : serveurs locaux, Whisper, connexion à Discord
+├── index.js               démarrage : base de l'économie, serveurs locaux, Whisper, connexion à Discord
 ├── config.js              tous les réglages lus dans l'environnement (.env)
 ├── discord/
-│   ├── client.js          client Discord et événements
-│   ├── commands.js        commandes !transcription et aiguillage de !roll
-│   └── dice-command.js    commande !roll / !r
+│   ├── client.js          client Discord, événements et démarrage (commandes slash, tâche minute, fun fact)
+│   ├── slash.js           enregistrement et aiguillage des commandes slash (admin, délais, erreurs)
+│   ├── context.js         contexte commun message / interaction pour partager les handlers
+│   ├── commands.js        commandes « ! » (transcription, dés) et réponses secrètes
+│   ├── transcription-command.js  rejoindre, quitter, illustrer (« ! » et slash)
+│   └── dice-command.js    lancer de dés (« ! » et slash)
+├── modules/               commandes slash, un dossier par module (repris de La Direction v2)
+│   ├── index.js           liste des modules, dans l'ordre de /aide
+│   ├── shared.js          outils communs : comptes, montants, boutons, modales
+│   ├── gain/              /daily, /heure, /avent, /vendredi13, /payer, /payer-hasard, /securite
+│   ├── game/              /bounto, /roulette, /justeprix
+│   ├── battle/            /duel, /pfc, /battleroyale
+│   ├── classement/        /classement
+│   ├── info/              /profil, /detail, /solde
+│   ├── quetes/            /quetes
+│   ├── custom/            /description, /couleur
+│   ├── graph/             /graphique
+│   ├── admin/             /amende, /recompense, /config, /idee, /bug… et fun fact du démarrage
+│   ├── help/              /aide, /presentation
+│   ├── transcription/     /transcription
+│   └── dice/              /roll, /des stats, /des classement, /des historique
+├── economy/               règles de l'économie, sans Discord
+│   ├── db.js              base SQLite (node:sqlite) et schéma
+│   ├── accounts.js        comptes, transferts, amendes, verrou
+│   ├── kinds.js           types de transactions et barème (montants, probabilités, délais)
+│   ├── games.js           roulette, juste prix, pierre-feuille-ciseaux, tirages
+│   ├── stats.js           victoires/défaites, gains, séries, classement
+│   ├── titles.js          titres du profil
+│   ├── quests.js          quêtes du jour
+│   ├── lottery.js         loterie quotidienne
+│   ├── security.js        mot de passe et plafond des paiements
+│   ├── settings.js        réglages par serveur
+│   ├── scheduler.js       tâche minute : quêtes et loterie
+│   ├── chart.js           graphique d'évolution des gains (SVG → PNG)
+│   └── time.js            jour, heure, vendredi 13…
 ├── dice/
 │   ├── notation.js        notation des dés (2d12+2, 2d20kh1…) et tirage
 │   ├── outcome.js         qualité d'un jet : chance, 20/1 naturels, palier
 │   ├── embed.js           réponse au joueur (encadré coloré)
 │   ├── stats.js           statistiques de la séance
+│   ├── history.js         jets enregistrés en base : statistiques, classement, titres
 │   └── chart.js           graphique de fin de séance (SVG → PNG)
 ├── session/
 │   ├── sessions.js        sessions actives : démarrer, arrêter, sauvegarder

@@ -96,4 +96,6 @@ async function renderLuckChart(options) {
   return sharp(Buffer.from(buildLuckSvg(options)), { density: 144 }).png().toBuffer();
 }
 
-module.exports = { buildLuckSvg, renderLuckChart };
+module.exports = {
+  buildLuckSvg, renderLuckChart, escapeXml, truncate, COLORS, FONT,
+};

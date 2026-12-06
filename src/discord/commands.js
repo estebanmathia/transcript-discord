@@ -1,56 +1,38 @@
-// Commandes envoyées dans un salon textuel : « !transcription » (rejoindre, quitter, illustrer) et « !roll » / « !r ».
-const { sessions, startSession, stopSession } = require('../session/sessions');
-const { isSpeech } = require('../session/transcript');
-const { startIllustration } = require('../illustration/illustrate');
+// Commandes envoyées dans un salon textuel : « !transcription » (rejoindre, quitter, illustrer), « !roll » / « !r »,
+// et deux réponses secrètes en message privé. Les autres commandes sont des commandes slash (voir slash.js).
 const { handleRoll } = require('./dice-command');
+const { handleImage, handleQuit, handleJoin } = require('./transcription-command');
+const { fromMessage } = require('./context');
 
 const ROLL_COMMAND = /^!(?:roll|r)(?=\s|$)/i;
 const IMAGE_COMMAND = '!transcription image';
+const LOVE = /je t[’']aime|i love (?:you|u)\b/i;
+const ULTIMATE_QUESTION = 'quelle est la réponse à la vie, à l’univers et à tout le reste';
 
-function handleImage(message, content, voiceChannel, existing) {
-  if (!existing?.file) return message.reply('Aucune transcription en cours.');
-  if (!voiceChannel || voiceChannel.id !== existing.voiceChannelId) {
-    return message.reply('Vous devez être dans le salon vocal transcrit pour demander une illustration.');
+// Clins d'œil repris de La Direction : réponse en message privé (ignorée si le membre les refuse).
+async function easterEggs(message) {
+  const text = message.content.toLowerCase().replace(/'/g, '’');
+  let answer = null;
+  if (text.includes(ULTIMATE_QUESTION)) answer = '42, c’est la réponse. C’est un secret entre nous deux ;)';
+  else if (message.mentions.users.has(message.client.user.id) && LOVE.test(message.content)) {
+    answer = 'Je t’aime aussi, c’est un secret entre nous deux ;)';
   }
-  if (existing.illustrating) return message.reply('Une illustration est déjà en cours, réessayez dans un instant.');
-  const request = content.slice(IMAGE_COMMAND.length).trim();
-  if (!request && !existing.entries.some(isSpeech)) {
-    return message.reply('Rien à illustrer pour l’instant : aucune intervention transcrite.');
-  }
-  startIllustration(existing, request);
-  return message.reply(`Illustration en préparation, elle sera publiée dans ${existing.textChannel}.`);
-}
-
-function handleQuit(message, voiceChannel, existing) {
-  if (!existing) return message.reply('Aucune transcription en cours.');
-  if (!voiceChannel || voiceChannel.id !== existing.voiceChannelId) {
-    return message.reply('Vous devez être dans le salon vocal transcrit pour arrêter la transcription.');
-  }
-  stopSession(existing);
-  return message.reply(`Transcription arrêtée. Le fichier sera envoyé dans ${existing.textChannel} une fois les derniers passages traités.`);
-}
-
-function handleJoin(message, voiceChannel, existing) {
-  if (!voiceChannel) return message.reply('Rejoignez d’abord un salon vocal.');
-  if (existing) return message.reply('Une transcription est déjà en cours sur ce serveur.');
-  return startSession(message, voiceChannel);
+  if (answer) await message.author.send(answer).catch(() => {});
 }
 
 async function handleMessage(message) {
   if (!message.guild || message.author.bot) return undefined;
+  await easterEggs(message);
   const content = message.content.trim();
   const roll = ROLL_COMMAND.exec(content);
-  if (roll) return handleRoll(message, content.slice(roll[0].length));
+  if (roll) return handleRoll(fromMessage(message), content.slice(roll[0].length));
 
   const command = content.toLowerCase();
   const imageCommand = command === IMAGE_COMMAND || command.startsWith(`${IMAGE_COMMAND} `);
-  if (!imageCommand && command !== '!transcription rejoindre' && command !== '!transcription quitter') return undefined;
-
-  const voiceChannel = message.member?.voice.channel;
-  const existing = sessions.get(message.guild.id);
-  if (imageCommand) return handleImage(message, content, voiceChannel, existing);
-  if (command === '!transcription quitter') return handleQuit(message, voiceChannel, existing);
-  return handleJoin(message, voiceChannel, existing);
+  if (imageCommand) return handleImage(fromMessage(message), content.slice(IMAGE_COMMAND.length).trim());
+  if (command === '!transcription quitter') return handleQuit(fromMessage(message));
+  if (command === '!transcription rejoindre') return handleJoin(fromMessage(message));
+  return undefined;
 }
 
 module.exports = { handleMessage };

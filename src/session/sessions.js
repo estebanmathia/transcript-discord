@@ -46,22 +46,23 @@ function stopSession(session) {
   return true;
 }
 
-// Démarre une session après « !transcription rejoindre » (le salon vocal a déjà été vérifié).
-async function startSession(message, voiceChannel) {
+// Démarre une session après « !transcription rejoindre » ou « /transcription rejoindre » (le salon vocal a déjà
+// été vérifié). `ctx` : contexte commun message / interaction (voir discord/context.js).
+async function startSession(ctx, voiceChannel) {
   const connection = joinVoiceChannel({
     channelId: voiceChannel.id,
-    guildId: message.guild.id,
-    adapterCreator: message.guild.voiceAdapterCreator,
+    guildId: ctx.guild.id,
+    adapterCreator: ctx.guild.voiceAdapterCreator,
     selfDeaf: false,
   });
   const startedAt = new Date();
   const file = path.join(transcriptsDir, fileName(startedAt, voiceChannel.name));
   const session = {
-    guild: message.guild,
-    guildId: message.guild.id,
+    guild: ctx.guild,
+    guildId: ctx.guild.id,
     voiceChannelId: voiceChannel.id,
     voiceChannelName: voiceChannel.name,
-    textChannel: message.channel,
+    textChannel: ctx.channel,
     startedAt,
     connection,
     stopped: false,
@@ -74,10 +75,10 @@ async function startSession(message, voiceChannel) {
     lastCheckAt: 0,
     lastCaption: '',
     dice: new Map(), // statistiques de dés par joueur (voir dice/stats.js)
-    header: `Transcription du salon vocal « ${voiceChannel.name} » (${message.guild.name})\n`
+    header: `Transcription du salon vocal « ${voiceChannel.name} » (${ctx.guild.name})\n`
       + `Début : ${startedAt.toLocaleString('fr-FR')}\n\n`,
   };
-  sessions.set(message.guild.id, session);
+  sessions.set(ctx.guild.id, session);
   connection.on('error', (error) => console.error('Connexion vocale :', error.message));
   connection.on(VoiceConnectionStatus.Disconnected, () => {
     if (stopSession(session)) {
@@ -89,15 +90,15 @@ async function startSession(message, voiceChannel) {
     if (session.stopped) return;
     fs.writeFileSync(file, session.header, { flag: 'wx' });
     session.file = file;
-    await message.reply('Transcription active. Les propos sont transcrits localement et le fichier texte sera envoyé dans ce salon à la fin de la session ; assurez-vous que tous les participants y consentent. '
-      + `Envoyez \`!transcription image\` pour illustrer la scène en cours${autoImageMinutes ? ' ; les moments forts sont aussi illustrés automatiquement' : ''}.`);
+    await ctx.reply('Transcription active. Les propos sont transcrits localement et le fichier texte sera envoyé dans ce salon à la fin de la session ; assurez-vous que tous les participants y consentent. '
+      + `Envoyez \`/transcription image\` (ou \`!transcription image\`) pour illustrer la scène en cours${autoImageMinutes ? ' ; les moments forts sont aussi illustrés automatiquement' : ''}.`);
     if (session.stopped) return;
     connection.receiver.speaking.on('start', (userId) => captureSpeech(session, userId));
     for (const userId of connection.receiver.speaking.users.keys()) captureSpeech(session, userId);
   } catch (error) {
     stopSession(session);
     console.error('Démarrage de la transcription impossible :', error.message);
-    await message.reply('Impossible de démarrer la transcription.').catch(() => {});
+    await ctx.reply('Impossible de démarrer la transcription.').catch(() => {});
   }
 }
 

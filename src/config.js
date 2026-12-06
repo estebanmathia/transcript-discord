@@ -15,9 +15,25 @@ if (!(autoImageMinutes >= 0)) {
   process.exit(1);
 }
 
+const lotteryTime = (process.env.LOTTERY_TIME || '18:00').trim().toLowerCase();
+const lotteryMatch = /^(\d{1,2}):(\d{2})$/.exec(lotteryTime);
+if (lotteryTime !== 'off' && !(lotteryMatch && Number(lotteryMatch[1]) < 24 && Number(lotteryMatch[2]) < 60)) {
+  console.error('LOTTERY_TIME doit être une heure au format HH:MM (par exemple 18:00), ou off.');
+  process.exit(1);
+}
+
 module.exports = {
   token,
   autoImageMinutes,
+
+  // Économie et mini-jeux (commandes slash).
+  economyDb: path.resolve(root, process.env.ECONOMY_DB || 'data/economie.sqlite'),
+  currencyName: process.env.CURRENCY_NAME || 'pièces',
+  currencyEmoji: process.env.CURRENCY_EMOJI || '🪙',
+  lotteryTime: lotteryMatch ? `${lotteryMatch[1].padStart(2, '0')}:${lotteryMatch[2]}` : null,
+  funFact: (process.env.FUN_FACT || 'on').trim().toLowerCase() !== 'off',
+  commandsGuildId: process.env.COMMANDS_GUILD_ID || null,
+
   transcriptsDir: path.resolve(root, process.env.TRANSCRIPTS_DIR || 'transcripts'),
   campaignFile: path.resolve(root, process.env.CAMPAIGN_FILE || 'campagne.txt'),
   modelsDir: path.join(root, 'models'),
