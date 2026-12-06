@@ -301,15 +301,17 @@ ajuster qui les voit dans **Paramètres du serveur → Intégrations**) :
 | `/recompense membre montant` | Récompense un membre avec l'argent de la banque. |
 
 Tout le monde peut proposer une idée avec `/idee` ou signaler un bug avec
-`/bug` : le message est transmis dans le salon configuré. Au démarrage, le bot
-publie aussi une « info inutile du jour » dans le salon d'annonces.
+`/bug` : le message est transmis dans le salon configuré. Le bot publie aussi
+une « info inutile du jour » dans le salon d'annonces, une seule fois par jour :
+au premier démarrage de la journée, ou juste après minuit s'il tourne encore.
+Redémarrer le bot ne la republie pas.
 
 | Variable | Par défaut | Rôle |
 | --- | --- | --- |
 | `CURRENCY_NAME` | `pièces` | Nom de la monnaie. |
 | `CURRENCY_EMOJI` | `🪙` | Emoji affiché après chaque montant. |
 | `LOTTERY_TIME` | `18:00` | Heure de la loterie quotidienne (heure de l'ordinateur) ; `off` la désactive. |
-| `FUN_FACT` | `on` | `off` désactive l'info inutile publiée au démarrage. |
+| `FUN_FACT` | `on` | `off` désactive l'info inutile publiée chaque jour. |
 | `ECONOMY_DB` | `data/economie.sqlite` | Base de données de l'économie, relative au projet. |
 
 ## Confidentialité
@@ -340,7 +342,7 @@ src/
 ├── index.js               démarrage : base de l'économie, serveurs locaux, Whisper, connexion à Discord
 ├── config.js              tous les réglages lus dans l'environnement (.env)
 ├── discord/
-│   ├── client.js          client Discord, événements et démarrage (commandes slash, tâche minute, fun fact)
+│   ├── client.js          client Discord, événements et démarrage (commandes slash, tâche minute)
 │   ├── slash.js           enregistrement et aiguillage des commandes slash (admin, délais, erreurs)
 │   ├── context.js         contexte commun message / interaction pour partager les handlers
 │   ├── commands.js        commandes « ! » (transcription, dés) et réponses secrètes
@@ -357,7 +359,7 @@ src/
 │   ├── quetes/            /quetes
 │   ├── custom/            /description, /couleur
 │   ├── graph/             /graphique
-│   ├── admin/             /amende, /recompense, /config, /idee, /bug… et fun fact du démarrage
+│   ├── admin/             /amende, /recompense, /config, /idee, /bug… et info inutile du jour
 │   ├── help/              /aide, /presentation
 │   ├── transcription/     /transcription
 │   └── dice/              /roll, /des stats, /des classement, /des historique
@@ -372,7 +374,7 @@ src/
 │   ├── lottery.js         loterie quotidienne
 │   ├── security.js        mot de passe et plafond des paiements
 │   ├── settings.js        réglages par serveur
-│   ├── scheduler.js       tâche minute : quêtes et loterie
+│   ├── scheduler.js       tâche minute : info inutile du jour, quêtes et loterie
 │   ├── chart.js           graphique d'évolution des gains (SVG → PNG)
 │   └── time.js            jour, heure, vendredi 13…
 ├── dice/

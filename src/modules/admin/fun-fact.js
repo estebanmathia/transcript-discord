@@ -1,4 +1,4 @@
-// Fun fact du jour publié au démarrage dans le salon d'annonces : fait inutile en anglais (uselessfacts),
+// Fun fact publié une fois par jour dans le salon d'annonces (voir economy/scheduler.js) : fait inutile en anglais (uselessfacts),
 // traduit en français par Google Translate. Seule fonction du bot qui contacte des services externes ;
 // elle n'envoie aucune donnée des membres. `fetchImpl` est injectable pour les tests.
 
@@ -47,4 +47,18 @@ async function funFactMessage(fetchImpl = fetch) {
   return `Info inutile du jour : ${text}${fact.source ? `\nSource : <${fact.source}>` : ''}`;
 }
 
-module.exports = { fetchFact, translateToFrench, funFactMessage };
+// Info du jour mise en cache : récupérée une seule fois par jour pour tous les serveurs.
+// Si elle est indisponible, nouvel essai au plus une fois par heure (pas d'appel à chaque minute).
+const RETRY_AFTER = 60 * 60 * 1000;
+let cache = { day: null, content: null, at: 0 };
+
+async function dailyFunFact(day, { fetchImpl = fetch, now = Date.now() } = {}) {
+  if (cache.day === day && (cache.content || now - cache.at < RETRY_AFTER)) return cache.content;
+  const content = await funFactMessage(fetchImpl);
+  cache = { day, content, at: now };
+  return content;
+}
+
+module.exports = {
+  fetchFact, translateToFrench, funFactMessage, dailyFunFact,
+};

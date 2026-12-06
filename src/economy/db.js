@@ -67,9 +67,20 @@ CREATE TABLE IF NOT EXISTS guild_settings (
   ideas_channel TEXT,
   bugs_channel TEXT,
   games_role TEXT,
-  last_lottery_day TEXT
+  last_lottery_day TEXT,
+  last_fun_fact_day TEXT
 );
 `;
+
+// Colonnes apparues après la première version : ajoutées aux bases existantes à l'ouverture.
+const ADDED_COLUMNS = [['guild_settings', 'last_fun_fact_day', 'TEXT']];
+
+function migrate(db) {
+  for (const [table, column, type] of ADDED_COLUMNS) {
+    const exists = db.prepare(`PRAGMA table_info(${table})`).all().some((info) => info.name === column);
+    if (!exists) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+  }
+}
 
 let current = null;
 
@@ -79,6 +90,7 @@ function openDatabase(file) {
   const db = new DatabaseSync(file);
   if (file !== ':memory:') db.exec('PRAGMA journal_mode = WAL');
   db.exec(SCHEMA);
+  migrate(db);
   current = db;
   return db;
 }

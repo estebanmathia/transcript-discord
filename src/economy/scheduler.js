@@ -1,6 +1,7 @@
-// Tâche lancée chaque minute : quêtes du jour (tirage et validation) et loterie quotidienne,
-// annoncées dans le salon d'annonces de chaque serveur qui en a configuré un.
-const { lotteryTime, currencyEmoji } = require('../config');
+// Tâche lancée chaque minute (et dès le démarrage) : info inutile du jour, quêtes du jour (tirage et validation)
+// et loterie quotidienne, annoncées dans le salon d'annonces de chaque serveur qui en a configuré un.
+const { lotteryTime, currencyEmoji, funFact } = require('../config');
+const { dailyFunFact } = require('../modules/admin/fun-fact');
 const { getDatabase } = require('./db');
 const { ensureAccount, listMembers } = require('./accounts');
 const { getSettings, setSetting } = require('./settings');
@@ -27,6 +28,15 @@ async function tickGuild(client, guild, now) {
   const settings = getSettings(db, guild.id);
   const day = dayKey(now);
   const since = startOfDay(now);
+
+  // Info inutile : une seule fois par jour et par serveur, même si le bot redémarre plusieurs fois.
+  if (funFact && settings.announce_channel && settings.last_fun_fact_day !== day) {
+    const content = await dailyFunFact(day);
+    if (content) {
+      setSetting(db, guild.id, 'last_fun_fact_day', day);
+      await announce(guild, settings.announce_channel, { content, allowedMentions: { parse: [] } });
+    }
+  }
 
   ensureDailyQuests(db, { guildId: guild.id, day, players: listMembers(db, guild.id, bankId) });
   const completed = settleQuests(db, {
