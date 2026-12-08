@@ -49,9 +49,11 @@ Ne partagez pas ce token et ne l'ajoutez pas au dépôt.
 
 Au premier démarrage, le modèle Whisper (`onnx-community/whisper-large-v3-turbo`,
 environ 1,6 Go) est téléchargé depuis Hugging Face dans le dossier `models/` ;
-les démarrages suivants fonctionnent hors ligne. Le bot affiche
-« Modèle de transcription prêt. », se connecte à Discord puis enregistre ses
-commandes slash (« 37 commandes slash enregistrées. »). Discord peut mettre
+les démarrages suivants fonctionnent hors ligne. Le bot se connecte à Discord
+sans attendre le modèle et enregistre ses commandes slash (« 37 commandes slash
+enregistrées. ») : l'économie et les dés fonctionnent tout de suite, et la
+transcription dès que le bot affiche « Modèle de transcription prêt. » (avant,
+`/transcription rejoindre` demande de patienter). Discord peut mettre
 quelques minutes à les afficher la première fois ; pour tester, définissez
 `COMMANDS_GUILD_ID` avec l'identifiant de votre serveur : les commandes y sont
 alors disponibles immédiatement.
@@ -66,6 +68,8 @@ Ces variables d'environnement sont facultatives :
 | `WHISPER_MODEL` | `onnx-community/whisper-large-v3-turbo` | Modèle Whisper ONNX de Hugging Face. Sur processeur, `onnx-community/whisper-small` est bien plus rapide. |
 | `WHISPER_LANGUAGE` | `french` | Langue parlée (`english`, `german`…). |
 | `TRANSCRIPTS_DIR` | `transcripts` | Dossier des fichiers de transcription, relatif au projet. |
+| `AUTO_LEAVE_MINUTES` | `5` | Arrêt automatique de la transcription après ce nombre de minutes sans personne dans le salon vocal ; `0` le désactive. |
+| `SESSION_SUMMARY` | `on` | `off` désactive le [résumé publié à la fin de chaque séance](#résumé-récapitulatif-et-recherche). |
 | `COMMANDS_GUILD_ID` | aucun | Identifiant d'un serveur : les commandes slash n'y sont enregistrées que là, mais immédiatement (pratique pour tester). |
 
 Si le démarrage échoue avec `dml` (pas de carte graphique compatible),
@@ -83,8 +87,9 @@ Les interventions sont découpées après une seconde de silence ou au bout de
 60 secondes. Le fichier, nommé d'après la date et le salon vocal (par exemple
 `transcripts/2026-11-21_15-02-10_Général.txt`), est complété au fil de la
 session. À l'arrêt, le bot termine les transcriptions en attente, trie les
-interventions par heure de début puis envoie le fichier dans le salon
-textuel :
+interventions par heure de début, regroupe les phrases d'un même participant
+séparées par une courte pause (environ 3 secondes) puis envoie le fichier dans
+le salon textuel :
 
 ```text
 Transcription du salon vocal « Général » (Mon serveur)
@@ -96,7 +101,51 @@ Début : 21/11/2026 15:02:10
 Fin : 21/11/2026 16:00:00
 ```
 
-La reconnaissance vocale peut comporter des erreurs.
+La reconnaissance vocale peut comporter des erreurs. Le bot retire les phrases
+que Whisper invente sur les bruits et les silences (« Sous-titrage ST' 501 »,
+« Merci d'avoir regardé »…) et les boucles de répétition. Avec un
+[fichier de campagne](#illustrations-de-jeu-de-rôle-optionnel), il corrige aussi
+les noms propres et indique le personnage de chaque joueur :
+`[21:02:12] Léa (Aria) : On entre à Valombre.`
+
+La transcription résiste aux incidents :
+
+- **Coupure ou déplacement** : si le bot est déplacé dans un autre salon vocal
+  ou si la connexion se coupe quelques secondes, la transcription continue. Si
+  le bot est déconnecté du salon, elle s'arrête et le fichier est envoyé.
+- **Salon vide** : sans personne dans le salon vocal pendant
+  `AUTO_LEAVE_MINUTES` minutes (5 par défaut), le bot arrête la transcription et
+  envoie le fichier.
+- **Arrêt du bot** : Ctrl+C (ou l'arrêt du service) termine les transcriptions
+  en cours et envoie leur fichier et leurs statistiques de dés avant de quitter,
+  en 30 secondes au plus ; un second Ctrl+C force l'arrêt immédiat. La fermeture
+  de la fenêtre de console ne laisse que quelques secondes à Windows.
+- **Arrêt brutal** (plantage, processus tué, coupure de courant) : au démarrage
+  suivant, le bot termine le fichier de chaque séance interrompue et l'envoie
+  dans son salon textuel, tel qu'il a été écrit au fil de la séance (sans tri,
+  regroupement ni statistiques de dés).
+
+## Résumé, récapitulatif et recherche
+
+À la fin d'une séance d'au moins quelques minutes de paroles, le modèle de
+langage local (le même que pour les [illustrations](#illustrations-de-jeu-de-rôle-optionnel) :
+LM Studio doit être lancé) publie un résumé après le fichier : le récit de la
+séance, les moments clés, les personnages rencontrés, les lieux, le butin et
+les pistes pour la suite. Il ignore le hors-jeu et s'appuie sur le fichier de
+campagne. La séance est résumée par blocs d'environ 5 minutes de paroles : sur
+processeur, comptez 30 à 60 secondes par bloc, soit plusieurs minutes pour une
+longue séance ; le message « Résumé de la séance en préparation… » indique la
+progression. `SESSION_SUMMARY=off` désactive ce résumé.
+
+| Commande | Effet |
+| --- | --- |
+| `/transcription recap` | « Précédemment… » : le résumé de la dernière séance terminée, à lire au début de la suivante. S'il n'a pas encore été fait (LM Studio arrêté, bot arrêté en fin de séance), il est généré à ce moment-là. |
+| `/transcription chercher texte` | Cherche un mot ou une expression (au moins 3 caractères, sans tenir compte des majuscules ni des accents) dans les séances du serveur, de la plus récente à la plus ancienne : 10 passages au plus, avec leur date et leur heure. |
+
+Les deux commandes existent aussi en `!transcription recap` et
+`!transcription chercher <texte>`. Elles ne connaissent que les séances
+transcrites depuis la version du bot qui les a introduites : les fichiers plus
+anciens ne sont rattachés à aucun serveur.
 
 ## Lancer les dés
 
@@ -207,7 +256,21 @@ indisponibles.
 
 Pour des images cohérentes, copiez `examples/campagne.exemple.txt` à la racine du projet sous le nom `campagne.txt` et
 décrivez l'univers, les personnages des joueurs (associés à leur pseudo
-Discord) et les lieux importants. Le fichier est relu avant chaque illustration.
+Discord) et les lieux importants. Le fichier est relu dès qu'il change ; il sert
+aussi aux [résumés de séance](#résumé-récapitulatif-et-recherche) et à la
+transcription :
+
+- Dans la section « Personnages des joueurs », une ligne
+  `- Léa : Aria, elfe rôdeuse…` (pseudo Discord, deux-points, nom du personnage
+  avant la première virgule) fait apparaître `Léa (Aria)` dans la transcription.
+  Le pseudo est comparé au nom affiché sur le serveur, au nom d'utilisateur et au
+  nom global, sans tenir compte des majuscules ni des accents.
+- La section facultative « Glossaire » corrige les noms propres mal reconnus.
+  Chaque ligne donne l'orthographe correcte, puis les variantes entendues,
+  séparées par des virgules : `- Valombre : Val ombre, Vallombre`. Seuls les mots
+  entiers sont remplacés, sans tenir compte des majuscules : `val ombre` et
+  `valombre` deviennent `Valombre`. Une ligne sans variante (`- Borin`) rétablit
+  seulement les majuscules. Le glossaire n'est pas transmis au modèle de langage.
 
 | Variable | Par défaut | Rôle |
 | --- | --- | --- |
@@ -331,14 +394,16 @@ Redémarrer le bot ne la republie pas.
 **Informez tous les participants et obtenez leur consentement avant de démarrer
 la transcription**, notamment lorsque quelqu'un rejoint le salon en cours de
 session. L'audio est transcrit sur l'ordinateur qui exécute le bot et n'est
-envoyé à aucun service externe ; il n'est pas enregistré. Les illustrations
-sont elles aussi produites localement (LM Studio et stable-diffusion.cpp). Les
+envoyé à aucun service externe ; il n'est pas enregistré. Les illustrations et
+les résumés sont eux aussi produits localement (LM Studio et
+stable-diffusion.cpp). Les
 fichiers de transcription et les images sont conservés dans le dossier
 `transcripts/` (exclu de Git) et publiés dans le salon Discord choisi, où ils
 restent soumis à ses permissions et à sa politique de conservation.
 
-L'économie (comptes, noms affichés, transactions, quêtes, réglages) et les jets
-de dés (notation, motif, résultat, date) sont stockés
+L'économie (comptes, noms affichés, transactions, quêtes, réglages), les jets
+de dés (notation, motif, résultat, date) et la liste des séances de
+transcription (serveur, salons, fichier, dates et résumé) sont stockés
 localement dans `data/economie.sqlite` (exclu de Git). Les mots de passe de
 `/securite` y sont hachés, mais la fenêtre de saisie de Discord ne les masque
 pas : n'utilisez pas un vrai mot de passe. Seule l'info inutile du jour contacte
@@ -351,14 +416,17 @@ Chaque dossier regroupe un domaine, pour retrouver rapidement où modifier quelq
 
 ```text
 src/
-├── index.js               démarrage : base de l'économie, serveurs locaux, Whisper, connexion à Discord
+├── index.js               démarrage (base, connexion à Discord, puis Whisper et serveurs locaux) et arrêt propre
 ├── config.js              tous les réglages lus dans l'environnement (.env)
+├── log.js                 horodatage des journaux
+├── campaign.js            fichier de campagne : contexte, personnages des joueurs, glossaire
+├── llm.js                 appel au modèle de langage local (réponse JSON)
 ├── discord/
 │   ├── client.js          client Discord, événements et démarrage (commandes slash, tâche minute)
 │   ├── slash.js           enregistrement et aiguillage des commandes slash (admin, délais, erreurs)
 │   ├── context.js         contexte commun message / interaction pour partager les handlers
 │   ├── commands.js        commandes « ! » (transcription, dés) et réponses secrètes
-│   ├── transcription-command.js  rejoindre, quitter, illustrer (« ! » et slash)
+│   ├── transcription-command.js  rejoindre, quitter, illustrer, récapituler, chercher (« ! » et slash)
 │   └── dice-command.js    lancer de dés (« ! » et slash)
 ├── modules/               commandes slash, un dossier par module (repris de La Direction v2)
 │   ├── index.js           liste des modules, dans l'ordre de /aide
@@ -398,11 +466,15 @@ src/
 │   ├── history.js         jets enregistrés en base : statistiques, classement, titres
 │   └── chart.js           graphique de fin de séance (SVG → PNG)
 ├── session/
-│   ├── sessions.js        sessions actives : démarrer, arrêter, sauvegarder
+│   ├── sessions.js        sessions actives : démarrer, arrêter, sauvegarder, reconnexion, salon vide, reprise
 │   ├── capture.js         réception audio de chaque intervention
-│   └── transcript.js      fichier de transcription (nom, lignes, extrait récent)
+│   ├── transcript.js      fichier de transcription (nom, lignes, regroupement, recherche, extrait récent)
+│   ├── archive.js         séances enregistrées en base (serveur, salon, fichier, résumé)
+│   ├── summary.js         résumé d'une séance par blocs (sans Discord ni réglages)
+│   └── recap.js           génération et publication des résumés
 ├── speech/
-│   └── whisper.js         reconnaissance vocale locale (Whisper)
+│   ├── whisper.js         reconnaissance vocale locale (Whisper)
+│   └── filter.js          phrases inventées par Whisper et boucles de répétition
 └── illustration/
     ├── illustrate.js      décision et publication des illustrations
     ├── scene.js           description de la scène (LM Studio)

@@ -5,14 +5,29 @@ const { pipeline, env } = require('@huggingface/transformers');
 const {
   whisperModel, whisperDevice, whisperLanguage, modelsDir, sampleRate,
 } = require('../config');
+const { cleanTranscript } = require('./filter');
 
 env.cacheDir = modelsDir;
 const asrOptions = { language: whisperLanguage, task: 'transcribe', chunk_length_s: 30, stride_length_s: 5 };
 let transcriber;
 let queue = Promise.resolve();
+// Le bot se connecte à Discord sans attendre le modèle : « /transcription rejoindre » consulte cet état.
+let status = { state: 'loading', error: null };
+
+const transcriberStatus = () => status;
 
 // Charge le modèle, puis le teste sur un silence (le premier passage est plus lent).
 async function loadTranscriber() {
+  try {
+    await loadModel();
+    status = { state: 'ready', error: null };
+  } catch (error) {
+    status = { state: 'failed', error: error.message };
+    throw error;
+  }
+}
+
+async function loadModel() {
   const { rename } = fs.promises;
   // Windows Defender peut verrouiller quelques secondes un fichier de modèle tout juste téléchargé.
   fs.promises.rename = async (from, to) => {
@@ -48,6 +63,7 @@ async function loadTranscriber() {
 
 // Transcrit un passage (PCM 16 bits mono à 16 kHz). Les passages sont traités l'un après l'autre.
 async function transcribe(pcm) {
+  if (!transcriber) throw new Error('modèle de transcription non chargé');
   const audio = new Float32Array(pcm.length / 2);
   let energy = 0;
   for (let i = 0; i < audio.length; i++) {
@@ -59,7 +75,7 @@ async function transcribe(pcm) {
   const result = queue.then(() => transcriber(audio, asrOptions));
   queue = result.catch(() => {});
   const { text } = await result;
-  return /[\p{L}\p{N}]/u.test(text) ? text.trim() : '';
+  return cleanTranscript(text, audio.length / sampleRate);
 }
 
-module.exports = { loadTranscriber, transcribe };
+module.exports = { loadTranscriber, transcriberStatus, transcribe };

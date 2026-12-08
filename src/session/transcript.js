@@ -14,8 +14,10 @@ function formatEntry({ startedAt, speaker, text }) {
   return `[${startedAt.toLocaleTimeString('fr-FR')}] ${speaker} : ${text}\n`;
 }
 
-// Ajoute une intervention (ou une illustration) à la session et au fichier.
+// Ajoute une intervention (ou une illustration) à la session et au fichier. Après l'enregistrement final (arrêt du bot
+// sans attendre les derniers passages), plus rien n'est ajouté : le fichier se termine par « Fin : … ».
 function addEntry(session, entry) {
+  if (session.saved) return;
   session.entries.push(entry);
   try {
     fs.appendFileSync(session.file, formatEntry(entry));
@@ -38,6 +40,56 @@ function recentTranscript(session, since) {
   return text;
 }
 
+// Écart maximal entre la fin d'une intervention et le début de la suivante pour les fusionner. La fin d'une
+// intervention est détectée après une seconde de silence : 2 s d'écart correspondent à environ 3 s de pause.
+const MERGE_GAP = 2000;
+
+// Fusionne les interventions parlées consécutives (triées par heure de début) d'un même locuteur séparées par
+// une courte pause, ou coupées par la limite de 60 secondes. Renvoie une nouvelle liste.
+function mergeEntries(entries, gapMs = MERGE_GAP) {
+  const merged = [];
+  for (const entry of entries) {
+    const last = merged.at(-1);
+    const follows = last && isSpeech(last) && isSpeech(entry) && last.speaker === entry.speaker
+      && last.endedAt && entry.startedAt - last.endedAt <= gapMs;
+    if (follows) {
+      merged[merged.length - 1] = { ...last, text: `${last.text} ${entry.text}`, endedAt: entry.endedAt ?? last.endedAt };
+    } else {
+      merged.push({ ...entry });
+    }
+  }
+  return merged;
+}
+
+// Texte sans accents ni majuscules, pour comparer. Garde la même longueur que le texte d'origine (NFC).
+const fold = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const TIMED_LINE = /^\[\d{1,2}:\d{2}:\d{2}\] /;
+const EXCERPT = 200;
+
+// Ligne longue raccourcie autour de la position `at`, en gardant toujours l'heure et le locuteur.
+function excerpt(line, at) {
+  if (line.length <= EXCERPT) return line;
+  const speakerEnd = line.indexOf(' : ');
+  const head = speakerEnd > 0 ? line.slice(0, speakerEnd + 3) : TIMED_LINE.exec(line)[0];
+  const start = Math.max(head.length, at - EXCERPT / 2);
+  const end = Math.min(line.length, start + EXCERPT);
+  return `${head}${start > head.length ? '…' : ''}${line.slice(start, end)}${end < line.length ? '…' : ''}`;
+}
+
+// Lignes datées d'un fichier de transcription qui contiennent `query` (sans tenir compte de la casse ni des
+// accents), raccourcies autour du passage trouvé.
+function searchLines(fileText, query, limit = 10) {
+  const wanted = fold(query.trim());
+  const found = [];
+  if (!wanted) return found;
+  for (const line of fileText.normalize('NFC').split(/\r?\n/)) {
+    if (found.length >= limit) break;
+    const at = TIMED_LINE.test(line) ? fold(line).indexOf(wanted) : -1;
+    if (at >= 0) found.push(excerpt(line, at));
+  }
+  return found;
+}
+
 module.exports = {
-  pad, fileName, formatEntry, addEntry, isSpeech, recentTranscript,
+  pad, fileName, formatEntry, addEntry, isSpeech, recentTranscript, mergeEntries, searchLines,
 };

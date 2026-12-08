@@ -9,11 +9,17 @@ if (!token) {
   console.error('Définissez DISCORD_TOKEN avant de démarrer le bot.');
   process.exit(1);
 }
-const autoImageMinutes = Number(process.env.AUTO_IMAGE_MINUTES || 5);
-if (!(autoImageMinutes >= 0)) {
-  console.error('AUTO_IMAGE_MINUTES doit être un nombre de minutes (0 pour désactiver).');
-  process.exit(1);
+// Nombre de minutes (0 pour désactiver), sinon arrêt avec un message clair.
+function minutes(name, fallback) {
+  const value = Number(process.env[name] || fallback);
+  if (!(value >= 0)) {
+    console.error(`${name} doit être un nombre de minutes (0 pour désactiver).`);
+    process.exit(1);
+  }
+  return value;
 }
+const autoImageMinutes = minutes('AUTO_IMAGE_MINUTES', 5);
+const autoLeaveMinutes = minutes('AUTO_LEAVE_MINUTES', 5);
 
 const lotteryTime = (process.env.LOTTERY_TIME || '18:00').trim().toLowerCase();
 const lotteryMatch = /^(\d{1,2}):(\d{2})$/.exec(lotteryTime);
@@ -25,6 +31,8 @@ if (lotteryTime !== 'off' && !(lotteryMatch && Number(lotteryMatch[1]) < 24 && N
 module.exports = {
   token,
   autoImageMinutes,
+  autoLeaveMinutes,
+  sessionSummary: (process.env.SESSION_SUMMARY || 'on').trim().toLowerCase() !== 'off',
 
   // Économie et mini-jeux (commandes slash).
   economyDb: path.resolve(root, process.env.ECONOMY_DB || 'data/economie.sqlite'),

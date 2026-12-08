@@ -1,15 +1,17 @@
 // Réception audio : chaque intervention (une seconde de silence, ou 60 secondes au maximum) est transcrite puis ajoutée.
 const { EndBehaviorType } = require('@discordjs/voice');
 const prism = require('prism-media');
-const { sampleRate } = require('../config');
+const { sampleRate, campaignFile } = require('../config');
 const { transcribe } = require('../speech/whisper');
 const { addEntry } = require('./transcript');
 const { maybeIllustrate } = require('../illustration/illustrate');
+const { loadCampaign, applyGlossary, speakerLabel } = require('../campaign');
 
 const maxBytes = sampleRate * 2 * 60;
 
-// Transcrit une intervention, retrouve le nom du locuteur, l'ajoute à la session et vérifie s'il faut illustrer.
-async function record(session, userId, startedAt, pcm) {
+// Transcrit une intervention, corrige les noms propres d'après le glossaire de la campagne, retrouve le nom du
+// locuteur (et de son personnage), l'ajoute à la session et vérifie s'il faut illustrer.
+async function record(session, userId, startedAt, endedAt, pcm) {
   if (!pcm.length) return;
   let text;
   try {
@@ -20,7 +22,13 @@ async function record(session, userId, startedAt, pcm) {
   }
   if (!text) return;
   const member = await session.guild.members.fetch(userId).catch(() => null);
-  addEntry(session, { startedAt, speaker: member?.displayName ?? userId, text });
+  const { players, glossary } = loadCampaign(campaignFile);
+  addEntry(session, {
+    startedAt,
+    endedAt,
+    speaker: speakerLabel(players, member?.displayName ?? userId, member?.user.username, member?.user.globalName),
+    text: applyGlossary(text, glossary),
+  });
   maybeIllustrate(session);
 }
 
@@ -60,7 +68,7 @@ function captureSpeech(session, userId) {
   }
 
   const task = new Promise((resolve) => {
-    decoder.once('end', () => resolve(record(session, userId, startedAt, Buffer.concat(chunks))));
+    decoder.once('end', () => resolve(record(session, userId, startedAt, new Date(), Buffer.concat(chunks))));
     decoder.once('close', resolve);
   });
   session.tasks.add(task);

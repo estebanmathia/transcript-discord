@@ -5,6 +5,8 @@ const { DatabaseSync } = require('node:sqlite');
 
 // payer_id / receiver_id à NULL : monnaie créée ou détruite par le système (gains, mises perdues…).
 // dice_rolls : chaque jet de dés (voir dice/history.js) ; natural = valeur du d20 unique du jet, sinon NULL.
+// transcription_sessions : séances de transcription (voir session/archive.js) ; ended_at à NULL tant que la séance
+// n'est pas terminée (ou si le bot s'est arrêté avant), summary = résumé en JSON une fois généré.
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS accounts (
   guild_id TEXT NOT NULL,
@@ -70,6 +72,17 @@ CREATE TABLE IF NOT EXISTS guild_settings (
   last_lottery_day TEXT,
   last_fun_fact_day TEXT
 );
+CREATE TABLE IF NOT EXISTS transcription_sessions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  guild_id TEXT NOT NULL,
+  voice_channel_name TEXT NOT NULL,
+  text_channel_id TEXT NOT NULL,
+  file TEXT NOT NULL,
+  started_at INTEGER NOT NULL,
+  ended_at INTEGER,
+  summary TEXT
+);
+CREATE INDEX IF NOT EXISTS transcription_sessions_guild ON transcription_sessions (guild_id, started_at);
 `;
 
 // Colonnes apparues après la première version : ajoutées aux bases existantes à l'ouverture.
@@ -95,6 +108,14 @@ function openDatabase(file) {
   return db;
 }
 
+// Ferme la base (arrêt du bot).
+function closeDatabase() {
+  if (!current) return;
+  const db = current;
+  current = null;
+  db.close();
+}
+
 function getDatabase() {
   if (!current) throw new Error('La base de l’économie n’est pas ouverte.');
   return current;
@@ -113,4 +134,6 @@ function inTransaction(db, fn) {
   }
 }
 
-module.exports = { openDatabase, getDatabase, inTransaction };
+module.exports = {
+  openDatabase, closeDatabase, getDatabase, inTransaction,
+};

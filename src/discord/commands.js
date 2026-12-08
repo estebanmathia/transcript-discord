@@ -1,11 +1,14 @@
-// Commandes envoyées dans un salon textuel : « !transcription » (rejoindre, quitter, illustrer), « !roll » / « !r »,
-// et deux réponses secrètes en message privé. Les autres commandes sont des commandes slash (voir slash.js).
+// Commandes envoyées dans un salon textuel : « !transcription » (rejoindre, quitter, illustrer, récapituler, chercher),
+// « !roll » / « !r », et deux réponses secrètes en message privé. Les autres commandes sont des commandes slash (voir slash.js).
 const { handleRoll } = require('./dice-command');
-const { handleImage, handleQuit, handleJoin } = require('./transcription-command');
+const {
+  handleImage, handleQuit, handleJoin, handleRecap, handleSearch,
+} = require('./transcription-command');
 const { fromMessage } = require('./context');
 
 const ROLL_COMMAND = /^!(?:roll|r)(?=\s|$)/i;
 const IMAGE_COMMAND = '!transcription image';
+const SEARCH_COMMAND = '!transcription chercher';
 const LOVE = /je t[’']aime|i love (?:you|u)\b/i;
 const ULTIMATE_QUESTION = 'quelle est la réponse à la vie, à l’univers et à tout le reste';
 
@@ -32,6 +35,10 @@ async function handleMessage(message) {
   if (imageCommand) return handleImage(fromMessage(message), content.slice(IMAGE_COMMAND.length).trim());
   if (command === '!transcription quitter') return handleQuit(fromMessage(message));
   if (command === '!transcription rejoindre') return handleJoin(fromMessage(message));
+  if (command === '!transcription recap') return handleRecap(fromMessage(message));
+  if (command === SEARCH_COMMAND || command.startsWith(`${SEARCH_COMMAND} `)) {
+    return handleSearch(fromMessage(message), content.slice(SEARCH_COMMAND.length));
+  }
   return undefined;
 }
 
