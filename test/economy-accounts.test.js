@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { openDatabase } = require('../src/economy/db');
 const {
-  ensureAccount, balanceOf, transfer, canPay, setPending, fine, fineCost, removeLastFine, unlock, countTransactions,
+  ensureAccount, balanceOf, transfer, canPay, setPending, setPlaying, isPlaying, fine, fineCost, removeLastFine, unlock, countTransactions,
   listMembers,
 } = require('../src/economy/accounts');
 const { runLottery } = require('../src/economy/lottery');
@@ -61,6 +61,12 @@ test('canPay : dette, compte bloqué ou paiement en attente', () => {
   setPending(G, 'alice', true);
   assert.equal(canPay(db, G, 'alice'), false);
   setPending(G, 'alice', false);
+  assert.equal(canPay(db, G, 'alice'), true);
+  setPlaying(G, 'alice', true);
+  assert.equal(isPlaying(G, 'alice'), true);
+  assert.equal(canPay(db, G, 'alice'), false, 'pas de paiement pendant une partie en cours');
+  assert.equal(canPay(db, 'autre', 'alice'), true, 'le verrou ne concerne que ce serveur');
+  setPlaying(G, 'alice', false);
   assert.equal(canPay(db, G, 'alice'), true);
 });
 

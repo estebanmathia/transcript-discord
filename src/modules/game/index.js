@@ -4,8 +4,12 @@ const { RULES } = require('../../economy/kinds');
 const { bounto } = require('./bounto');
 const { roulette } = require('./roulette');
 const { justePrix } = require('./justeprix');
+const { blackjack } = require('./blackjack');
+const { mines } = require('./mines');
+const { hilo } = require('./hilo');
 
 const { classique, max } = RULES.roulettes;
+const stakeOption = (option) => option.setName('mise').setDescription(`Mise (${RULES.defaultStake} par défaut)`).setMinValue(1);
 
 module.exports = {
   name: 'jeux',
@@ -34,6 +38,24 @@ module.exports = {
         .addIntegerOption((option) => option.setName('max').setDescription(`Nombre maximum (${RULES.justePrixDefault} par défaut, minimum ${RULES.justePrixMin})`)
           .setMinValue(RULES.justePrixMin).setMaxValue(1000000)),
       run: justePrix,
+    },
+    {
+      data: new SlashCommandBuilder().setName('blackjack').setDescription('Blackjack contre le croupier : approche-toi de 21 sans le dépasser')
+        .addIntegerOption(stakeOption),
+      run: blackjack,
+    },
+    {
+      data: new SlashCommandBuilder().setName('mines').setDescription('Retourne des cases sans tomber sur une bombe ; encaisse quand tu veux')
+        .addIntegerOption(stakeOption)
+        .addIntegerOption((option) => option.setName('bombes')
+          .setDescription(`Nombre de bombes sur ${RULES.mines.cells} cases (${RULES.mines.defaultBombs} par défaut) : plus il y en a, plus ça rapporte`)
+          .setMinValue(RULES.mines.minBombs).setMaxValue(RULES.mines.maxBombs)),
+      run: mines,
+    },
+    {
+      data: new SlashCommandBuilder().setName('hilo').setDescription('Quitte ou double : la carte suivante sera-t-elle plus haute ou plus basse ?')
+        .addIntegerOption(stakeOption),
+      run: hilo,
     },
   ],
 };

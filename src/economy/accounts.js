@@ -16,6 +16,17 @@ function setPending(guildId, userId, on) {
 
 const isPending = (guildId, userId) => pending.has(pendingKey(guildId, userId));
 
+// Parties solo en cours (mines, blackjack…) : la mise doit rester disponible jusqu'au règlement, donc le
+// joueur ne peut ni payer ni lancer un autre jeu entre-temps. Gardé en mémoire, comme `pending`.
+const playing = new Set();
+
+function setPlaying(guildId, userId, on) {
+  if (on) playing.add(pendingKey(guildId, userId));
+  else playing.delete(pendingKey(guildId, userId));
+}
+
+const isPlaying = (guildId, userId) => playing.has(pendingKey(guildId, userId));
+
 // Crée le compte s'il n'existe pas et met à jour le nom affiché quand il est fourni.
 function ensureAccount(db, guildId, userId, name, now = Date.now()) {
   db.prepare('INSERT OR IGNORE INTO accounts (guild_id, user_id, name, created_at) VALUES (?, ?, ?, ?)')
@@ -36,8 +47,9 @@ function listMembers(db, guildId, bankId) {
     .all(guildId, bankId ?? '').map((row) => row.user_id);
 }
 
-// Un membre peut-il miser ou payer ? Pas de dette, compte non bloqué et aucun paiement en attente.
+// Un membre peut-il miser ou payer ? Pas de dette, compte non bloqué, aucun paiement en attente ni partie en cours.
 function canPay(db, guildId, userId) {
+  if (isPlaying(guildId, userId)) return false;
   const account = getAccount(db, guildId, userId);
   if (!account) return true;
   return !account.locked && account.balance >= 0 && !isPending(guildId, userId);
@@ -132,6 +144,8 @@ module.exports = {
   canPay,
   setPending,
   isPending,
+  setPlaying,
+  isPlaying,
   transfer,
   countTransactions,
   fineCost,

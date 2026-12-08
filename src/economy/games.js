@@ -1,4 +1,4 @@
-// Règles des jeux, sans Discord : tirages de la roulette, gains du juste prix, pierre-feuille-ciseaux, loterie.
+// Règles des jeux, sans Discord : roulette, juste prix, pierre-feuille-ciseaux, mines, course d'escargots, tirages.
 // `random()` est injectable pour les tests (Math.random par défaut).
 const { RULES } = require('./kinds');
 
@@ -68,6 +68,54 @@ function rpsOutcome(first, second) {
   return RPS[first].beats === second ? 1 : 2;
 }
 
+// `count` nombres distincts entre 0 et total - 1 (cases piégées des mines).
+function pickDistinct(count, total, random = Math.random) {
+  const pool = Array.from({ length: total }, (_, i) => i);
+  for (let i = 0; i < count; i++) {
+    const j = randomInt(i, total - 1, random);
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return new Set(pool.slice(0, count));
+}
+
+// Mines : multiplicateur après `revealed` cases sûres parmi `cells` cases dont `bombs` piégées. C'est l'inverse de
+// la probabilité d'en arriver là, diminué de la marge de la banque et plafonné.
+function minesMultiplier(revealed, bombs, {
+  cells = RULES.mines.cells, edge = RULES.mines.edge, cap = RULES.mines.maxMultiplier,
+} = {}) {
+  if (revealed <= 0) return 1;
+  let fair = 1;
+  for (let i = 0; i < revealed; i++) fair *= (cells - i) / (cells - bombs - i);
+  return Math.min((1 - edge) * fair, cap);
+}
+
+// Gain (mise comprise) pour un multiplicateur, arrondi à l'inférieur.
+const multiplied = (stake, multiplier) => Math.floor(stake * multiplier + 1e-9);
+
+// Course d'escargots : à chaque image, chaque escargot avance de 1 à 3 cases. Le premier à franchir la ligne
+// gagne ; s'ils la franchissent ensemble, le plus avancé, puis tirage au sort.
+// frames : positions de tous les escargots après chaque image.
+function simulateRace(count, length, random = Math.random) {
+  const positions = new Array(count).fill(0);
+  const frames = [];
+  for (;;) {
+    for (let i = 0; i < count; i++) positions[i] += randomInt(1, 3, random);
+    frames.push([...positions]);
+    const best = Math.max(...positions);
+    if (best >= length) {
+      const leaders = positions.flatMap((position, i) => (position === best ? [i] : []));
+      return { frames, winner: leaders[randomInt(0, leaders.length - 1, random)] };
+    }
+  }
+}
+
+// Répartit `total` entre `count` gagnants : parts égales, le reste distribué une pièce à la fois aux premiers.
+function splitPot(total, count) {
+  const base = Math.floor(total / count);
+  const rest = total % count;
+  return Array.from({ length: count }, (_, i) => base + (i < rest ? 1 : 0));
+}
+
 // Tirage pondéré : entries = [{ id, weight }].
 function weightedPick(entries, random = Math.random) {
   const total = entries.reduce((sum, entry) => sum + entry.weight, 0);
@@ -92,4 +140,9 @@ module.exports = {
   justePrixCost,
   rpsOutcome,
   weightedPick,
+  pickDistinct,
+  minesMultiplier,
+  multiplied,
+  simulateRace,
+  splitPot,
 };

@@ -5,7 +5,9 @@ const {
 } = require('discord.js');
 const { currencyEmoji } = require('../config');
 const { getDatabase } = require('../economy/db');
-const { ensureAccount, canPay, balanceOf } = require('../economy/accounts');
+const {
+  ensureAccount, canPay, balanceOf, isPlaying,
+} = require('../economy/accounts');
 const { getSettings } = require('../economy/settings');
 
 // Aucune mention ne notifie par défaut ; chaque commande autorise explicitement qui elle veut prévenir.
@@ -57,12 +59,16 @@ const errorEmbed = (title, description) => new EmbedBuilder().setColor(Colors.Re
 
 const securityEmbed = () => errorEmbed(
   'Politique de sécurité',
-  'Impossible pour l’instant : vérifie que tu n’es pas endetté, que ton compte n’est pas bloqué et qu’aucun paiement n’est en attente.',
+  'Impossible pour l’instant : vérifie que tu n’es pas endetté, que ton compte n’est pas bloqué, qu’aucun paiement n’est en attente '
+  + 'et que tu n’as pas de partie en cours (mines, blackjack, quitte ou double).',
 );
 
 // Raison pour laquelle un membre ne peut pas miser `stake` (null s'il peut).
 function stakeProblem(account, stake, { self = true, name = account.name } = {}) {
   const db = getDatabase();
+  if (isPlaying(account.guild_id, account.user_id)) {
+    return self ? 'Termine d’abord ta partie en cours.' : `${name} a déjà une partie en cours.`;
+  }
   if (!canPay(db, account.guild_id, account.user_id)) {
     return self
       ? 'Tu ne peux pas jouer pour l’instant : vérifie que tu n’es pas endetté, que ton compte n’est pas bloqué et qu’aucun paiement n’est en attente.'

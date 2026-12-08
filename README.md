@@ -51,7 +51,7 @@ Au premier démarrage, le modèle Whisper (`onnx-community/whisper-large-v3-turb
 environ 1,6 Go) est téléchargé depuis Hugging Face dans le dossier `models/` ;
 les démarrages suivants fonctionnent hors ligne. Le bot affiche
 « Modèle de transcription prêt. », se connecte à Discord puis enregistre ses
-commandes slash (« 33 commandes slash enregistrées. »). Discord peut mettre
+commandes slash (« 37 commandes slash enregistrées. »). Discord peut mettre
 quelques minutes à les afficher la première fois ; pour tester, définissez
 `COMMANDS_GUILD_ID` avec l'identifiant de votre serveur : les commandes y sont
 alors disponibles immédiatement.
@@ -255,6 +255,17 @@ annoncé dans le salon d'annonces.
 | `/bounto [mise]` | Quatre boutons, un seul gagnant : trouvé, vous gagnez 2× la mise ; raté, vous la perdez. Mise de 20 par défaut, 5 au minimum. |
 | `/roulette [type]` | Machine à sous. Classique : 5 pièces pour gagner 0, 5, 10 ou 25 (60/20/13/7 %). Max : 10 pièces pour 1 % de chances de gagner 1 000. |
 | `/justeprix [max]` | Devinez un nombre entre 0 et `max` (100 par défaut) : le gain vaut la moitié de `max` au premier essai et diminue de moitié à chaque essai raté, qui coûte 2 pièces + 1 par centaine de `max`. |
+| `/blackjack [mise]` | Blackjack contre le croupier : Tirer, Rester ou Doubler (à deux cartes). Le croupier tire jusqu'à 17. Victoire : la mise est gagnée ; blackjack d'entrée : 1,5 fois la mise ; égalité : rien ne change. |
+| `/mines [mise] [bombes]` | Grille de 20 cases dont 3 bombes par défaut (1 à 10). Chaque case sûre fait grimper le multiplicateur ; encaissez quand vous voulez, une bombe fait perdre la mise. |
+| `/hilo [mise]` | Quitte ou double : pariez que la carte suivante sera plus haute ou plus basse. Chaque bon pari multiplie le gain (multiplicateur affiché sur le bouton) ; même valeur, on continue ; mauvais pari, la mise est perdue. |
+
+Les mines et le quitte ou double gardent 3 % de marge pour la banque, et leur
+multiplicateur est plafonné à ×50 : la partie est alors encaissée
+automatiquement. Pendant une partie de blackjack, de mines ou de quitte ou
+double, la mise est réservée : impossible de payer ou de lancer un autre jeu
+avant la fin. Sans réponse pendant une minute, le blackjack reste sur la main en
+cours, et les mines et le quitte ou double encaissent le gain (ou annulent la
+partie sans frais si rien n'a encore été gagné).
 
 ### Duels
 
@@ -263,6 +274,7 @@ annoncé dans le salon d'annonces.
 | `/duel [adversaire] [mise]` | Pile ou face : le gagnant empoche la mise de l'autre. Sans adversaire, le premier qui relève le défi joue. |
 | `/pfc [adversaire] [mise]` | Pierre-feuille-ciseaux ; chacun choisit en secret. Égalité : personne ne paie. |
 | `/battleroyale [mise]` | Chacun mise ; un gagnant tiré au sort remporte les mises des autres. L'organisateur lance le tirage, ou il a lieu après une minute sans nouvel inscrit. |
+| `/course [mise]` | Course d'escargots : chacun parie la mise sur l'un des cinq escargots, puis la course s'anime dans le message. Les mises des perdants sont partagées entre les parieurs du gagnant ; si personne ne l'a choisi, chacun récupère sa mise. Il faut deux parieurs sur deux escargots différents ; départ donné par l'organisateur ou après une minute sans nouveau pari. |
 
 Le défi attend une réponse pendant 30 secondes. La mise par défaut est de 20 et
 chaque joueur doit pouvoir la payer.
@@ -352,8 +364,8 @@ src/
 │   ├── index.js           liste des modules, dans l'ordre de /aide
 │   ├── shared.js          outils communs : comptes, montants, boutons, modales
 │   ├── gain/              /daily, /heure, /avent, /vendredi13, /payer, /payer-hasard, /securite
-│   ├── game/              /bounto, /roulette, /justeprix
-│   ├── battle/            /duel, /pfc, /battleroyale
+│   ├── game/              /bounto, /roulette, /justeprix, /blackjack, /mines, /hilo
+│   ├── battle/            /duel, /pfc, /battleroyale, /course
 │   ├── classement/        /classement
 │   ├── info/              /profil, /detail, /solde
 │   ├── quetes/            /quetes
@@ -367,7 +379,8 @@ src/
 │   ├── db.js              base SQLite (node:sqlite) et schéma
 │   ├── accounts.js        comptes, transferts, amendes, verrou
 │   ├── kinds.js           types de transactions et barème (montants, probabilités, délais)
-│   ├── games.js           roulette, juste prix, pierre-feuille-ciseaux, tirages
+│   ├── games.js           roulette, juste prix, pierre-feuille-ciseaux, mines, course d'escargots, tirages
+│   ├── cards.js           cartes à jouer : blackjack, quitte ou double
 │   ├── stats.js           victoires/défaites, gains, séries, classement
 │   ├── titles.js          titres du profil
 │   ├── quests.js          quêtes du jour
