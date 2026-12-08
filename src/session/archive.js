@@ -30,11 +30,17 @@ function guildSessions(db, guildId, { ended = false, limit = -1 } = {}) {
     ORDER BY started_at DESC, id DESC LIMIT ?`).all(guildId, limit);
 }
 
+// Membres qui ont parlé ou lancé les dés pendant la séance (niveaux et succès « Rôliste »).
+function recordParticipants(db, sessionId, userIds) {
+  const insert = db.prepare('INSERT OR IGNORE INTO session_participants (session_id, user_id) VALUES (?, ?)');
+  for (const userId of userIds) insert.run(sessionId, userId);
+}
+
 // Séances jamais terminées : le bot s'est arrêté pendant la transcription.
 function unfinishedSessions(db) {
   return db.prepare('SELECT * FROM transcription_sessions WHERE ended_at IS NULL ORDER BY started_at').all();
 }
 
 module.exports = {
-  recordStart, recordEnd, saveSummary, parseSummary, getSession, guildSessions, unfinishedSessions,
+  recordStart, recordEnd, recordParticipants, saveSummary, parseSummary, getSession, guildSessions, unfinishedSessions,
 };

@@ -105,6 +105,15 @@ function titlesFor({
   return titles;
 }
 
+// Rang de maîtrise d'un titre (« Maître (roulette) » → 3), ou -1 si ce n'est pas un titre de maîtrise.
+const masteryRank = (title) => MASTERY.findIndex((step) => title.startsWith(`${step.name} (`));
+const isMastery = (title) => masteryRank(title) >= 0;
+
+// Plus haute maîtrise parmi les titres (la première en cas d'égalité), ou null.
+function bestMastery(titles) {
+  return titles.filter(isMastery).reduce((best, title) => (best === null || masteryRank(title) > masteryRank(best) ? title : best), null);
+}
+
 module.exports = {
-  wealthTitle, fineTitle, loadAggregates, titlesFor,
+  wealthTitle, fineTitle, loadAggregates, titlesFor, isMastery, bestMastery,
 };

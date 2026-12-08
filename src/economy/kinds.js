@@ -19,21 +19,23 @@ const KINDS = {
   mines: 'mines',
   hilo: 'quitte ou double',
   course: 'course d’escargots',
+  crash: 'crash',
   amende: 'amende',
   recompense: 'récompense',
   personnalisation: 'personnalisation',
   quete: 'quête',
+  niveau: 'niveau',
 };
 
 const GROUPS = {
   gains: ['daily', 'heure', 'avent', 'vendredi13', 'loterie'],
-  jeux: ['roulette', 'maxroulette', 'bounto', 'battleroyale', 'justeprix', 'blackjack', 'mines', 'hilo', 'course'],
+  jeux: ['roulette', 'maxroulette', 'bounto', 'battleroyale', 'justeprix', 'blackjack', 'mines', 'hilo', 'course', 'crash'],
   affrontements: ['duel', 'pfc'],
 };
 
 // Jeux détaillés dans « /profil complet ».
 const STAT_GAMES = ['duel', 'pfc', 'battleroyale', 'bounto', 'roulette', 'maxroulette', 'justeprix', 'blackjack', 'mines', 'hilo',
-  'course'];
+  'course', 'crash'];
 
 const label = (kind) => KINDS[kind] ?? kind;
 
@@ -66,10 +68,25 @@ const RULES = {
   hilo: { edge: 0.03, maxMultiplier: 50 },
   // Course d'escargots : longueur de la piste (en cases) et délai entre deux images de l'animation.
   course: { length: 15, frameDelay: 1000 },
+  // Crash : même marge et même plafond que les mines ; le multiplicateur double toutes les `doublingMs`.
+  crash: {
+    edge: 0.03, maxMultiplier: 50, doublingMs: 6000, frameDelay: 1000,
+  },
+  // Niveaux : XP par source (plafonds par jour pour les parties et les jets), seuil du niveau L : base × L × (L − 1),
+  // récompense du passage au niveau L : reward × L, et titres de palier.
+  levels: {
+    xp: {
+      game: 10, gameDailyCap: 300, daily: 20, quest: 50, roll: 2, rollDailyCap: 40, session: 100, achievement: 100,
+    },
+    base: 50,
+    reward: 20,
+    titles: [[10, 'Habitué'], [20, 'Vétéran'], [30, 'Légende']],
+  },
   description: 100,
   descriptionMax: 250,
   couleur: 50,
   questsPerDay: 3,
+  questBonus: 100, // versé en plus quand toutes les quêtes du jour d'un membre sont accomplies
   cooldowns: { bounto: 6, roulette: 4 },
   timeouts: {
     duel: 30000, battleroyale: 60000, justeprix: 60000, payment: 60000, bug: 60000,

@@ -24,6 +24,7 @@ async function record(session, userId, startedAt, endedAt, pcm) {
   const member = await session.guild.members.fetch(userId).catch(() => null);
   const { players, glossary } = loadCampaign(campaignFile);
   addEntry(session, {
+    userId,
     startedAt,
     endedAt,
     speaker: speakerLabel(players, member?.displayName ?? userId, member?.user.username, member?.user.globalName),

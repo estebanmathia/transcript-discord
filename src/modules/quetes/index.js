@@ -3,6 +3,7 @@ const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 const { getDatabase } = require('../../economy/db');
 const { listMembers } = require('../../economy/accounts');
 const { generateQuests, settleQuests, questBoard } = require('../../economy/quests');
+const { RULES } = require('../../economy/kinds');
 const { dayKey, startOfDay } = require('../../economy/time');
 const {
   money, me, bankId, colorOf, noMentions, authorName,
@@ -35,7 +36,8 @@ async function quests(interaction) {
   const embed = new EmbedBuilder()
     .setColor(colorOf(account))
     .setTitle(`Quêtes du jour de ${authorName(interaction)}`)
-    .setDescription('De nouvelles quêtes chaque jour ; la récompense est versée dès qu’une quête est accomplie.')
+    .setDescription('De nouvelles quêtes chaque jour ; la récompense est versée dès qu’une quête est accomplie. '
+      + `Termine-les toutes pour un bonus de ${money(RULES.questBonus)}.`)
     .addFields(board.map(({
       row, quest, value, target, complete,
     }) => ({
@@ -43,7 +45,10 @@ async function quests(interaction) {
       value: `${quest.text(row, format)}\nProgression : ${Math.min(value, target)} / ${target}\nRécompense : ${money(quest.gain)}${complete ? ' (versée)' : ''}`,
     })));
   if (board.length && board.every((entry) => entry.complete)) {
-    embed.addFields({ name: 'Bravo !', value: 'Tu as terminé toutes tes quêtes du jour. Reviens demain pour de nouvelles quêtes.' });
+    embed.addFields({
+      name: 'Bravo !',
+      value: `Tu as terminé toutes tes quêtes du jour : bonus de ${money(RULES.questBonus)} versé. Reviens demain pour de nouvelles quêtes.`,
+    });
   }
   return interaction.reply({ embeds: [embed], allowedMentions: noMentions });
 }

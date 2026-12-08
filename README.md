@@ -50,7 +50,7 @@ Ne partagez pas ce token et ne l'ajoutez pas au dépôt.
 Au premier démarrage, le modèle Whisper (`onnx-community/whisper-large-v3-turbo`,
 environ 1,6 Go) est téléchargé depuis Hugging Face dans le dossier `models/` ;
 les démarrages suivants fonctionnent hors ligne. Le bot se connecte à Discord
-sans attendre le modèle et enregistre ses commandes slash (« 37 commandes slash
+sans attendre le modèle et enregistre ses commandes slash (« 40 commandes slash
 enregistrées. ») : l'économie et les dés fonctionnent tout de suite, et la
 transcription dès que le bot affiche « Modèle de transcription prêt. » (avant,
 `/transcription rejoindre` demande de patienter). Discord peut mettre
@@ -321,14 +321,19 @@ annoncé dans le salon d'annonces.
 | `/blackjack [mise]` | Blackjack contre le croupier : Tirer, Rester ou Doubler (à deux cartes). Le croupier tire jusqu'à 17. Victoire : la mise est gagnée ; blackjack d'entrée : 1,5 fois la mise ; égalité : rien ne change. |
 | `/mines [mise] [bombes]` | Grille de 20 cases dont 3 bombes par défaut (1 à 10). Chaque case sûre fait grimper le multiplicateur ; encaissez quand vous voulez, une bombe fait perdre la mise. |
 | `/hilo [mise]` | Quitte ou double : pariez que la carte suivante sera plus haute ou plus basse. Chaque bon pari multiplie le gain (multiplicateur affiché sur le bouton) ; même valeur, on continue ; mauvais pari, la mise est perdue. |
+| `/crash [mise] [auto]` | Le multiplicateur grimpe (×2 toutes les 6 secondes) jusqu'à un point de crash tiré au départ : encaissez avant le crash pour gagner la mise × le multiplicateur, sinon elle est perdue. `auto` (de 1,01 à 50) encaisse automatiquement à ce multiplicateur. |
 
-Les mines et le quitte ou double gardent 3 % de marge pour la banque, et leur
-multiplicateur est plafonné à ×50 : la partie est alors encaissée
-automatiquement. Pendant une partie de blackjack, de mines ou de quitte ou
-double, la mise est réservée : impossible de payer ou de lancer un autre jeu
+Les mines, le quitte ou double et le crash gardent 3 % de marge pour la banque,
+et leur multiplicateur est plafonné à ×50 : la partie est alors encaissée
+automatiquement. Au crash, la chance d'atteindre ×m vaut 97 % ÷ m (environ 4 %
+des parties crashent tout de suite) ; un clic encaisse au multiplicateur de
+l'instant du clic, pas à celui affiché, qui n'est mis à jour qu'une fois par
+seconde. Pendant une partie de blackjack, de mines, de quitte ou double ou de
+crash, la mise est réservée : impossible de payer ou de lancer un autre jeu
 avant la fin. Sans réponse pendant une minute, le blackjack reste sur la main en
 cours, et les mines et le quitte ou double encaissent le gain (ou annulent la
-partie sans frais si rien n'a encore été gagné).
+partie sans frais si rien n'a encore été gagné) ; une partie de crash dure au
+plus 34 secondes.
 
 ### Duels
 
@@ -346,19 +351,75 @@ chaque joueur doit pouvoir la payer.
 
 | Commande | Effet |
 | --- | --- |
-| `/profil [membre] [complet]` | Titres, description, rang et solde ; `complet:True` ajoute les statistiques de chaque jeu (victoires, gains moyens, médians, séries…). |
+| `/profil [membre] [complet]` | Niveau, titre choisi, titres, succès, description, rang et solde ; `complet:True` ajoute toutes les maîtrises, le détail de l'expérience et les statistiques de chaque jeu (victoires, gains moyens, médians, séries…). |
+| `/succes [membre]` | Tous les succès : débloqués (avec leur date) ou verrouillés 🔒 (avec leur condition). |
+| `/titre` | Choisit le titre affiché à côté de votre nom dans `/profil` et `/classement`, parmi ceux que vous avez obtenus (gratuit). |
 | `/detail [membre] [type]` | Statistiques d'un type de transaction et bilan face à chaque membre. |
 | `/solde [membre]` | Solde d'un membre. |
 | `/classement [tous]` | Les 5 membres les plus riches (avec le bilan du jour et leur part de la richesse du serveur), puis votre place. |
 | `/graphique [membre] [periode] [type]` | Courbes d'évolution des gains (8 membres au plus : les plus actifs). |
-| `/quetes` | Vos trois quêtes du jour, leur progression et leur récompense. |
+| `/quetes` | Vos trois quêtes du jour, leur progression, leur récompense et le bonus si vous les accomplissez toutes. |
 | `/description texte` | Change la description de votre profil (100 pièces). |
 | `/couleur #RRGGBB` | Change la couleur de votre profil (50 pièces). |
 
 Les quêtes sont tirées chaque jour pour chaque membre qui a un compte (par
 exemple : gagner 5 duels contre un membre désigné, jouer 10 fois à la
 roulette, donner 200 pièces). La récompense est versée dès que la quête est
-accomplie, et annoncée dans le salon d'annonces.
+accomplie, et annoncée dans le salon d'annonces. Accomplir les trois quêtes du
+jour rapporte en plus un bonus de 100 pièces, annoncé avec la dernière quête.
+
+### Niveaux, succès et titres
+
+L'**expérience** (XP) est calculée à partir de l'historique du serveur, y
+compris l'activité antérieure à cette fonctionnalité :
+
+| Source | XP |
+| --- | --- |
+| Partie jouée (jeux, duels, pfc…) | 10, au plus 300 par jour |
+| `/daily` | 20 |
+| Quête accomplie | 50 |
+| Jet de dés | 2, au plus 40 par jour |
+| Participation à une séance transcrite | 100 |
+| Succès débloqué | 100 |
+
+Le niveau L demande 50 × L × (L − 1) XP : niveau 2 à 100 XP, niveau 5 à 1 000,
+niveau 10 à 4 500, niveau 20 à 19 000. Chaque niveau gagné rapporte 20 × L
+pièces, versées et annoncées dans le salon d'annonces dans la minute. Les
+niveaux 10, 20 et 30 donnent les titres **Habitué**, **Vétéran** et
+**Légende**. Au premier démarrage avec cette version, les membres existants
+reçoivent directement leur niveau actuel, sans récompense ni annonce ; seuls les
+niveaux gagnés ensuite sont payés.
+
+Les **succès** sont permanents (une fois débloqués, ils restent acquis) et
+annoncés dans le salon d'annonces :
+
+| Succès | Condition |
+| --- | --- |
+| 🎰 Jackpot | Gagner le gros lot de la max roulette. |
+| 💎 Démineur | Trouver toutes les cases sûres aux mines, ou atteindre ×50. |
+| 🎴 Intouchable | Atteindre ×50 au quitte ou double. |
+| 🃏 Blackjack ! | Obtenir un blackjack d'entrée. |
+| 🚀 Nerfs d'acier | Encaisser à ×10 ou plus au crash. |
+| ⚔️ Invaincu | Gagner 10 duels d'affilée. |
+| 🗡️ Gladiateur | Participer à 100 duels ou pierre-feuille-ciseaux. |
+| 📅 Assidu | Récupérer 30 fois `/daily`. |
+| 🤝 Philanthrope | Donner au moins 1 000 au total avec `/payer`. |
+| 💰 Fortune faite | Avoir un solde d'au moins 10 000. |
+| 🏅 Aventurier | Accomplir 50 quêtes. |
+| 🎲 Lanceur fou | Lancer les dés 500 fois. |
+| ✨ Critique en séance | Faire un 20 naturel pendant une transcription. |
+| 🎙️ Rôliste | Participer à 10 séances transcrites. |
+| 🕹️ Touche-à-tout | Jouer au moins une fois à chaque jeu. |
+| 🚨 Casier chargé | Recevoir 10 amendes. |
+| 🍀 Vendredi chanceux | Gagner au moins 5 000 au vendredi 13. |
+
+Avec `/titre`, chacun choisit le titre affiché à côté de son nom : un succès
+(« 🚀 Nerfs d'acier »), le titre de son palier de niveau ou l'un des titres du
+profil (« Roi Midas », « Maître (roulette) »…). Un titre qui n'est plus mérité
+(un solde qui baisse, une place perdue) n'est plus affiché, et réapparaît s'il
+est regagné ; les succès, eux, ne se perdent pas. Un participant de séance est
+un membre qui a parlé ou lancé les dés pendant la transcription ; les séances
+reprises après un plantage du bot ne comptent pour personne.
 
 ### Administration
 
@@ -368,7 +429,7 @@ ajuster qui les voit dans **Paramètres du serveur → Intégrations**) :
 | Commande | Effet |
 | --- | --- |
 | `/config voir` | Réglages actuels. |
-| `/config salon type salon` | Choisit le salon des **annonces** (loterie, quêtes accomplies, fun fact), des **idées** ou des **bugs** ; sans salon, le réglage est retiré. |
+| `/config salon type salon` | Choisit le salon des **annonces** (loterie, quêtes accomplies, succès, niveaux, fun fact), des **idées** ou des **bugs** ; sans salon, le réglage est retiré. |
 | `/config role-jeux [role]` | Rôle mentionné pour les défis ouverts (`/duel` sans adversaire, `/battleroyale`, `/payer-hasard`…). |
 | `/amende membre` | Amende progressive versée à la banque : 3 pièces, puis ×1,5 à chaque nouvelle amende du jour. Un membre endetté est bloqué. |
 | `/annuler-amende membre` | Annule et rembourse la dernière amende du jour. |
@@ -401,9 +462,10 @@ fichiers de transcription et les images sont conservés dans le dossier
 `transcripts/` (exclu de Git) et publiés dans le salon Discord choisi, où ils
 restent soumis à ses permissions et à sa politique de conservation.
 
-L'économie (comptes, noms affichés, transactions, quêtes, réglages), les jets
-de dés (notation, motif, résultat, date) et la liste des séances de
-transcription (serveur, salons, fichier, dates et résumé) sont stockés
+L'économie (comptes, noms affichés, titres choisis, transactions, quêtes,
+succès, réglages), les jets de dés (notation, motif, résultat, date) et la liste
+des séances de transcription (serveur, salons, fichier, dates, résumé et
+identifiants Discord des participants) sont stockés
 localement dans `data/economie.sqlite` (exclu de Git). Les mots de passe de
 `/securite` y sont hachés, mais la fenêtre de saisie de Discord ne les masque
 pas : n'utilisez pas un vrai mot de passe. Seule l'info inutile du jour contacte
@@ -432,12 +494,12 @@ src/
 │   ├── index.js           liste des modules, dans l'ordre de /aide
 │   ├── shared.js          outils communs : comptes, montants, boutons, modales
 │   ├── gain/              /daily, /heure, /avent, /vendredi13, /payer, /payer-hasard, /securite
-│   ├── game/              /bounto, /roulette, /justeprix, /blackjack, /mines, /hilo
+│   ├── game/              /bounto, /roulette, /justeprix, /blackjack, /mines, /hilo, /crash
 │   ├── battle/            /duel, /pfc, /battleroyale, /course
 │   ├── classement/        /classement
-│   ├── info/              /profil, /detail, /solde
+│   ├── info/              /profil, /succes, /detail, /solde
 │   ├── quetes/            /quetes
-│   ├── custom/            /description, /couleur
+│   ├── custom/            /description, /couleur, /titre
 │   ├── graph/             /graphique
 │   ├── admin/             /amende, /recompense, /config, /idee, /bug… et info inutile du jour
 │   ├── help/              /aide, /presentation
@@ -447,15 +509,18 @@ src/
 │   ├── db.js              base SQLite (node:sqlite) et schéma
 │   ├── accounts.js        comptes, transferts, amendes, verrou
 │   ├── kinds.js           types de transactions et barème (montants, probabilités, délais)
-│   ├── games.js           roulette, juste prix, pierre-feuille-ciseaux, mines, course d'escargots, tirages
+│   ├── games.js           roulette, juste prix, pierre-feuille-ciseaux, mines, crash, course d'escargots, tirages
 │   ├── cards.js           cartes à jouer : blackjack, quitte ou double
 │   ├── stats.js           victoires/défaites, gains, séries, classement
 │   ├── titles.js          titres du profil
+│   ├── available-titles.js  titres obtenus par un membre et titre affiché (/titre, profil, classement)
+│   ├── achievements.js    succès permanents : liste, déblocage, annonces
+│   ├── levels.js          expérience, niveaux et récompenses
 │   ├── quests.js          quêtes du jour
 │   ├── lottery.js         loterie quotidienne
 │   ├── security.js        mot de passe et plafond des paiements
 │   ├── settings.js        réglages par serveur
-│   ├── scheduler.js       tâche minute : info inutile du jour, quêtes et loterie
+│   ├── scheduler.js       tâche minute : info inutile du jour, quêtes, succès, niveaux et loterie
 │   ├── chart.js           graphique d'évolution des gains (SVG → PNG)
 │   └── time.js            jour, heure, vendredi 13…
 ├── dice/
@@ -469,7 +534,7 @@ src/
 │   ├── sessions.js        sessions actives : démarrer, arrêter, sauvegarder, reconnexion, salon vide, reprise
 │   ├── capture.js         réception audio de chaque intervention
 │   ├── transcript.js      fichier de transcription (nom, lignes, regroupement, recherche, extrait récent)
-│   ├── archive.js         séances enregistrées en base (serveur, salon, fichier, résumé)
+│   ├── archive.js         séances enregistrées en base (serveur, salon, fichier, résumé, participants)
 │   ├── summary.js         résumé d'une séance par blocs (sans Discord ni réglages)
 │   └── recap.js           génération et publication des résumés
 ├── speech/

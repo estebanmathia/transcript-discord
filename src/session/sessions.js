@@ -10,18 +10,23 @@ const { transcriptsDir, autoImageMinutes, autoLeaveMinutes } = require('../confi
 const { getDatabase } = require('../economy/db');
 const { fileName, formatEntry, mergeEntries } = require('./transcript');
 const { captureSpeech } = require('./capture');
-const { recordStart, recordEnd, unfinishedSessions } = require('./archive');
+const {
+  recordStart, recordEnd, recordParticipants, unfinishedSessions,
+} = require('./archive');
 const { postSessionSummary } = require('./recap');
 const { sendDiceStats } = require('../dice/stats');
 
 // Sessions actives, indexées par identifiant de serveur.
 const sessions = new Map();
 
-// Séance terminée en base : elle ne sera pas reprise au prochain démarrage.
+// Séance terminée en base (elle ne sera pas reprise au prochain démarrage), avec ses participants : les membres
+// qui ont parlé ou lancé les dés.
 function markEnded(session) {
   if (!session.archiveId) return;
   try {
-    recordEnd(getDatabase(), session.archiveId);
+    const db = getDatabase();
+    recordEnd(db, session.archiveId);
+    recordParticipants(db, session.archiveId, new Set(session.entries.map((entry) => entry.userId).filter(Boolean)));
   } catch (error) {
     console.error('Clôture de la séance en base impossible :', error.message);
   }

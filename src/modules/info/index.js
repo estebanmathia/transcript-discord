@@ -1,12 +1,17 @@
-// Module « Profil » : profil et titres d'un membre (argent et dés), détail de ses transactions, solde.
+// Module « Profil » : profil d'un membre (titre affiché, niveau, titres, succès, argent et dés), liste de ses succès,
+// détail de ses transactions, solde.
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 const { getDatabase } = require('../../economy/db');
 const { KINDS, STAT_GAMES, label } = require('../../economy/kinds');
-const { listMembers, countTransactions, balanceOf } = require('../../economy/accounts');
+const { countTransactions, balanceOf } = require('../../economy/accounts');
 const { memberGameStats, leaderboard } = require('../../economy/stats');
-const { loadAggregates, titlesFor } = require('../../economy/titles');
+const { isMastery, bestMastery } = require('../../economy/titles');
 const { startOfDay } = require('../../economy/time');
-const { diceSummary, diceTitles } = require('../../dice/history');
+const { progressBar } = require('../../economy/levels');
+const { ACHIEVEMENTS, achievementsOf } = require('../../economy/achievements');
+const {
+  titleContext, computedTitles, displayedTitle, levelOfMember,
+} = require('../../economy/available-titles');
 const {
   money, formatNumber, me, bankId, targetOf, colorOf, ephemeral, noMentions,
 } = require('../shared');
@@ -51,6 +56,37 @@ function diceText(entry) {
   return `${entry.count} jet${entry.count > 1 ? 's' : ''} · chance moyenne ${Math.round(entry.luck * 100)} %${naturals}\nDétail : /des stats`;
 }
 
+// « Niveau 7 · 2 340 XP » puis la barre de progression vers le niveau suivant.
+function levelText(level) {
+  return `**Niveau ${level.level}** · ${formatNumber(level.xp)} XP\n${progressBar(level.progress)} `
+    + `${Math.floor(level.progress * 100)} % vers le niveau ${level.level + 1} (encore ${formatNumber(level.next - level.xp)} XP)`;
+}
+
+// Titres calculés, avec seulement la meilleure maîtrise (toutes avec `full`).
+function titlesText(titles, full) {
+  const masteries = titles.filter(isMastery);
+  const lines = titles.filter((title) => full || !isMastery(title));
+  if (!full && masteries.length) {
+    const others = masteries.length - 1;
+    lines.push(`Meilleure maîtrise : ${bestMastery(masteries)}${others ? ` (+${others} autre${others > 1 ? 's' : ''})` : ''}`);
+  }
+  return lines.map((title) => `- ${title}`).join('\n').slice(0, 1024);
+}
+
+function achievementsText(unlocked) {
+  if (!unlocked.length) return 'Aucun succès pour l’instant : découvre-les avec /succes.';
+  return `${unlocked.length}/${ACHIEVEMENTS.length} · ${unlocked.map((achievement) => achievement.emoji).join(' ')}\nDétail : /succes`;
+}
+
+// Détail de l'XP par source (profil complet).
+function xpText(xp) {
+  const sources = [
+    ['Parties', xp?.games], ['Daily', xp?.daily], ['Quêtes', xp?.quests], ['Dés', xp?.dice], ['Séances de JDR', xp?.sessions],
+    ['Succès', xp?.achievements],
+  ];
+  return sources.map(([name, value]) => `${name} : ${formatNumber(value ?? 0)}`).join('\n');
+}
+
 function summary(db, interaction, target) {
   const { guildId } = interaction;
   const { account } = target;
@@ -70,31 +106,49 @@ async function profile(interaction) {
   const bank = bankId(interaction);
   const full = interaction.options.getBoolean('complet') ?? false;
 
-  const dice = diceSummary(db, guildId);
-  const titles = [
-    ...titlesFor({
-      userId: account.user_id, balance: account.balance, players: listMembers(db, guildId, bank), aggregates: loadAggregates(db, guildId),
-    }),
-    ...diceTitles(dice, account.user_id),
-  ];
+  const ctx = titleContext(db, guildId, bank);
+  const title = displayedTitle(ctx, account);
+  const level = levelOfMember(ctx, account.user_id);
   const entry = leaderboard(db, guildId, bank, startOfDay()).find((row) => row.user_id === account.user_id);
   const share = entry ? `${(entry.share * 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} %` : '0 %';
   const embed = new EmbedBuilder()
     .setColor(colorOf(account))
-    .setTitle(`Profil de ${target.name}`)
+    .setTitle(`Profil de ${target.name}${title ? ` · « ${title} »` : ''}`.slice(0, 256))
     .setThumbnail(target.user.displayAvatarURL())
-    .setDescription(summary(db, interaction, target))
+    .setDescription(`${levelText(level)}\n${summary(db, interaction, target)}`)
     .addFields(
-      { name: 'Titres', value: titles.map((title) => `- ${title}`).join('\n'), inline: full },
+      { name: 'Titres', value: titlesText(computedTitles(ctx, account.user_id, account.balance), full), inline: full },
+      { name: 'Succès', value: achievementsText(achievementsOf(db, guildId, account.user_id)), inline: full },
       { name: 'Description', value: account.description || 'Aucune description (ajoutes-en une avec /description).', inline: full },
       { name: 'Argent', value: `Rang : ${entry?.rank ?? '—'}\nSolde : ${money(account.balance)}\nPart du serveur : ${share}`, inline: full },
-      { name: 'Dés', value: diceText(dice.find((player) => player.userId === account.user_id)), inline: full },
+      { name: 'Dés', value: diceText(ctx.dice.find((player) => player.userId === account.user_id)), inline: full },
     );
   if (full) {
+    embed.addFields({ name: 'Expérience', value: xpText(ctx.xp.get(account.user_id)), inline: true });
     embed.addFields(STAT_GAMES.map((kind) => ({
       name: capitalize(label(kind)), value: gameText(memberGameStats(db, guildId, account.user_id, kind)), inline: true,
     })));
   }
+  return interaction.reply({ embeds: [embed], allowedMentions: noMentions });
+}
+
+// Tous les succès : débloqués (avec leur date) ou verrouillés (avec leur condition).
+async function achievementsList(interaction) {
+  const target = await resolveTarget(interaction);
+  if (!target) return undefined;
+  const unlocked = new Map(achievementsOf(getDatabase(), interaction.guildId, target.account.user_id)
+    .map((achievement) => [achievement.key, achievement.unlockedAt]));
+  const lines = ACHIEVEMENTS.map((achievement) => {
+    const at = unlocked.get(achievement.key);
+    return at
+      ? `${achievement.emoji} **${achievement.name}** · <t:${Math.floor(at / 1000)}:d>\n${achievement.description}`
+      : `🔒 ${achievement.name}\n${achievement.description}`;
+  });
+  const embed = new EmbedBuilder()
+    .setColor(colorOf(target.account))
+    .setTitle(`Succès de ${target.name} : ${unlocked.size}/${ACHIEVEMENTS.length}`)
+    .setDescription(lines.join('\n').slice(0, 4096))
+    .setFooter({ text: 'Chaque succès rapporte de l’XP ; ceux des jeux sont débloqués pendant la partie, les autres dans la minute.' });
   return interaction.reply({ embeds: [embed], allowedMentions: noMentions });
 }
 
@@ -131,13 +185,18 @@ const memberOption = (option) => option.setName('membre').setDescription('Membre
 module.exports = {
   name: 'profil',
   title: 'Profil',
-  description: 'Consulte les profils, titres, statistiques et soldes des membres.',
+  description: 'Consulte les profils, niveaux, titres, succès, statistiques et soldes des membres.',
   commands: [
     {
       data: new SlashCommandBuilder().setName('profil').setDescription('Profil d’un membre : titres, description, argent')
         .addUserOption(memberOption)
         .addBooleanOption((option) => option.setName('complet').setDescription('Ajouter les statistiques de chaque jeu')),
       run: profile,
+    },
+    {
+      data: new SlashCommandBuilder().setName('succes').setDescription('Succès débloqués d’un membre, et ceux qui restent à obtenir')
+        .addUserOption(memberOption),
+      run: achievementsList,
     },
     {
       data: new SlashCommandBuilder().setName('detail').setDescription('Détail des transactions d’un membre pour un type donné')

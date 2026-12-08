@@ -126,7 +126,7 @@ function unlock(db, guildId, userId) {
   db.prepare('UPDATE accounts SET locked = 0 WHERE guild_id = ? AND user_id = ?').run(guildId, userId);
 }
 
-const PROFILE_FIELDS = new Set(['description', 'color', 'security_percent', 'security_hash']);
+const PROFILE_FIELDS = new Set(['description', 'color', 'security_percent', 'security_hash', 'title']);
 
 function updateProfile(db, guildId, userId, fields) {
   const keys = Object.keys(fields).filter((key) => PROFILE_FIELDS.has(key));

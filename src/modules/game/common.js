@@ -1,6 +1,7 @@
 // Outils des jeux solo en plusieurs coups (blackjack, mines, quitte ou double) : verrou de la mise et règlement.
 const { getDatabase } = require('../../economy/db');
 const { transfer, setPlaying } = require('../../economy/accounts');
+const { unlockAchievement } = require('../../economy/achievements');
 
 // Empêche le joueur de payer ou de lancer un autre jeu jusqu'à la fin de la partie, pour que sa mise reste
 // disponible. Renvoie la fonction qui lève le verrou (sans effet après le premier appel).
@@ -30,11 +31,21 @@ function settleSolo(interaction, kind, net) {
   });
 }
 
+// Succès d'événement obtenu pendant la partie (×50 aux mines, blackjack d'entrée…) : annoncé par la tâche minute.
+// Une erreur de base ne doit pas gâcher la partie : elle est seulement journalisée.
+function achieve(interaction, key) {
+  try {
+    unlockAchievement(getDatabase(), { guildId: interaction.guildId, userId: interaction.user.id, key });
+  } catch (error) {
+    console.error(`Succès ${key} impossible à enregistrer :`, error.message);
+  }
+}
+
 // « ×1,35 »
 const formatMultiplier = (value) => `×${value.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const plural = (count, word) => `${count} ${word}${count > 1 ? 's' : ''}`;
 
 module.exports = {
-  holdPlayer, settleSolo, formatMultiplier, plural,
+  holdPlayer, settleSolo, achieve, formatMultiplier, plural,
 };

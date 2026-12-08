@@ -10,7 +10,7 @@ const {
   money, formatNumber, ephemeral, me, authorName, stakeProblem, button, row, replyWithMessage, noMentions,
 } = require('../shared');
 const {
-  holdPlayer, settleSolo, formatMultiplier, plural,
+  holdPlayer, settleSolo, achieve, formatMultiplier, plural,
 } = require('./common');
 
 const DIRECTIONS = {
@@ -116,7 +116,10 @@ async function hilo(interaction) {
     if (outcome === 'égalité') return click.update(playing(`${bet}, même valeur : on continue.`));
     wins++;
     multiplier = Math.min(multiplier * step, maxMultiplier);
-    if (multiplier >= maxMultiplier) return stopWith(end('encaisse', `${bet}, gagné ! Multiplicateur maximal atteint.`));
+    if (multiplier >= maxMultiplier) {
+      achieve(interaction, 'intouchable');
+      return stopWith(end('encaisse', `${bet}, gagné ! Multiplicateur maximal atteint.`));
+    }
     return click.update(playing(`${bet}, gagné !`));
   });
   // Sans réponse : encaissement automatique après au moins un bon pari, sinon partie annulée sans frais.

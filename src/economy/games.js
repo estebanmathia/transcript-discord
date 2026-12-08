@@ -92,6 +92,18 @@ function minesMultiplier(revealed, bombs, {
 // Gain (mise comprise) pour un multiplicateur, arrondi à l'inférieur.
 const multiplied = (stake, multiplier) => Math.floor(stake * multiplier + 1e-9);
 
+// Crash : multiplicateur auquel la partie s'arrête, tronqué au centième et plafonné. P(crash ≥ m) = (1 − marge) / m
+// pour m ≥ 1,01 : encaisser à n'importe quel multiplicateur rapporte en moyenne (1 − marge) fois la mise. Un tirage
+// sous ×1,01 est un crash immédiat (×1,00), avec une probabilité proche de la marge.
+function crashPoint(random = Math.random, { edge = RULES.crash.edge, max = RULES.crash.maxMultiplier } = {}) {
+  const raw = (1 - edge) / (1 - random());
+  return Math.min(Math.max(1, Math.floor(raw * 100 + 1e-9) / 100), max);
+}
+
+// Multiplicateur après `ms` millisecondes de partie (il double toutes les `doublingMs`), et l'inverse.
+const crashMultiplierAt = (ms, doublingMs = RULES.crash.doublingMs) => 2 ** (Math.max(0, ms) / doublingMs);
+const crashTimeOf = (multiplier, doublingMs = RULES.crash.doublingMs) => doublingMs * Math.log2(multiplier);
+
 // Course d'escargots : à chaque image, chaque escargot avance de 1 à 3 cases. Le premier à franchir la ligne
 // gagne ; s'ils la franchissent ensemble, le plus avancé, puis tirage au sort.
 // frames : positions de tous les escargots après chaque image.
@@ -143,6 +155,9 @@ module.exports = {
   pickDistinct,
   minesMultiplier,
   multiplied,
+  crashPoint,
+  crashMultiplierAt,
+  crashTimeOf,
   simulateRace,
   splitPot,
 };

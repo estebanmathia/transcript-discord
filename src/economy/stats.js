@@ -80,7 +80,7 @@ function record(db, guildId, userId, kind) {
 // Membres du serveur (hors banque) du plus riche au plus pauvre, avec le bilan depuis `since`
 // et leur part de la richesse totale.
 function leaderboard(db, guildId, bankId, since) {
-  const rows = db.prepare(`SELECT a.user_id, a.name, a.balance, a.color,
+  const rows = db.prepare(`SELECT a.user_id, a.name, a.balance, a.color, a.title,
       COALESCE((SELECT SUM(amount) FROM transactions t WHERE t.guild_id = a.guild_id AND t.receiver_id = a.user_id AND t.created_at >= ?), 0)
       - COALESCE((SELECT SUM(amount) FROM transactions t WHERE t.guild_id = a.guild_id AND t.payer_id = a.user_id AND t.created_at >= ?), 0) AS diff
     FROM accounts a WHERE a.guild_id = ? AND a.user_id <> ? ORDER BY a.balance DESC, a.created_at`)

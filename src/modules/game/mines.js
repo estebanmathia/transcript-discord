@@ -7,7 +7,7 @@ const {
   money, formatNumber, ephemeral, me, authorName, stakeProblem, button, row, replyWithMessage, noMentions,
 } = require('../shared');
 const {
-  holdPlayer, settleSolo, formatMultiplier, plural,
+  holdPlayer, settleSolo, achieve, formatMultiplier, plural,
 } = require('./common');
 
 const COLUMNS = 5;
@@ -114,6 +114,7 @@ async function mines(interaction) {
     if (traps.has(index)) return stopWith(end('bombe', { hit: index }));
     revealed.add(index);
     if (revealed.size === safeCells || multiplier() >= maxMultiplier) {
+      achieve(interaction, 'demineur');
       const note = revealed.size === safeCells ? 'Toutes les cases sûres sont trouvées !' : 'Multiplicateur maximal atteint !';
       return stopWith(end('encaisse', { note }));
     }

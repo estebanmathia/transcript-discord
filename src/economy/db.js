@@ -7,6 +7,8 @@ const { DatabaseSync } = require('node:sqlite');
 // dice_rolls : chaque jet de dés (voir dice/history.js) ; natural = valeur du d20 unique du jet, sinon NULL.
 // transcription_sessions : séances de transcription (voir session/archive.js) ; ended_at à NULL tant que la séance
 // n'est pas terminée (ou si le bot s'est arrêté avant), summary = résumé en JSON une fois généré.
+// session_participants : membres qui ont parlé ou lancé les dés pendant une séance (XP et succès « Rôliste »).
+// achievements : succès débloqués (voir achievements.js) ; announced = 0 tant que l'annonce n'est pas publiée.
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS accounts (
   guild_id TEXT NOT NULL,
@@ -83,15 +85,38 @@ CREATE TABLE IF NOT EXISTS transcription_sessions (
   summary TEXT
 );
 CREATE INDEX IF NOT EXISTS transcription_sessions_guild ON transcription_sessions (guild_id, started_at);
+CREATE TABLE IF NOT EXISTS session_participants (
+  session_id INTEGER NOT NULL,
+  user_id TEXT NOT NULL,
+  PRIMARY KEY (session_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS achievements (
+  guild_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  key TEXT NOT NULL,
+  unlocked_at INTEGER NOT NULL,
+  announced INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (guild_id, user_id, key)
+);
 `;
 
-// Colonnes apparues après la première version : ajoutées aux bases existantes à l'ouverture.
-const ADDED_COLUMNS = [['guild_settings', 'last_fun_fact_day', 'TEXT']];
+// Colonnes apparues après la première version : ajoutées aux bases existantes à l'ouverture, avec une requête
+// facultative exécutée juste après l'ajout.
+// accounts.title : titre choisi avec /titre.
+// accounts.level_rewarded : dernier niveau récompensé. Les nouveaux comptes partent du niveau 1 ; les comptes qui
+// existaient avant les niveaux sont à NULL : leur niveau actuel sera enregistré sans récompense (voir levels.js).
+const ADDED_COLUMNS = [
+  ['guild_settings', 'last_fun_fact_day', 'TEXT'],
+  ['accounts', 'title', 'TEXT'],
+  ['accounts', 'level_rewarded', 'INTEGER DEFAULT 1', 'UPDATE accounts SET level_rewarded = NULL'],
+];
 
 function migrate(db) {
-  for (const [table, column, type] of ADDED_COLUMNS) {
+  for (const [table, column, type, after] of ADDED_COLUMNS) {
     const exists = db.prepare(`PRAGMA table_info(${table})`).all().some((info) => info.name === column);
-    if (!exists) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+    if (exists) continue;
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+    if (after) db.exec(after);
   }
 }
 

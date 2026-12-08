@@ -197,6 +197,7 @@ function settleQuests(db, {
   if (!rows.length) return [];
   const today = loadDay(db, { guildId, since, bankId });
   const completed = [];
+  const lastOf = new Map(); // membre → dernière quête validée à l'instant
   for (const row of rows) {
     const result = evaluate(row, today);
     if (!result?.complete) continue;
@@ -205,6 +206,16 @@ function settleQuests(db, {
       guildId, receiverId: row.user_id, kind: 'quete', amount: result.quest.gain, now,
     });
     completed.push(result);
+    lastOf.set(row.user_id, result);
+  }
+  // Bonus des quêtes du jour : versé par l'appel qui valide la dernière quête restante, donc une seule fois
+  // (une quête ne passe à done qu'une fois, et les appels suivants ne valident plus rien pour ce membre).
+  for (const [userId, result] of lastOf) {
+    if (!questsOf(db, guildId, userId, day).every((row) => row.done)) continue;
+    transfer(db, {
+      guildId, receiverId: userId, kind: 'quete', amount: RULES.questBonus, now,
+    });
+    result.bonus = RULES.questBonus;
   }
   return completed;
 }

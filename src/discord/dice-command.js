@@ -38,6 +38,7 @@ async function handleRoll(ctx, args) {
   if (inSession) {
     recordSessionRoll(session, ctx.user.id, name, result);
     addEntry(session, {
+      userId: ctx.user.id,
       startedAt: new Date(),
       speaker: 'Dés',
       text: `${name} lance ${formatRoll(result)}${parsed.label ? ` (${parsed.label})` : ''}`,

@@ -1,11 +1,18 @@
-// Module « Personnalisation » : description et couleur du profil, payantes.
-const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
+// Module « Personnalisation » : description et couleur du profil (payantes), titre affiché (gratuit, parmi les titres
+// obtenus).
+const {
+  SlashCommandBuilder, EmbedBuilder, StringSelectMenuBuilder, ComponentType,
+} = require('discord.js');
 const { getDatabase } = require('../../economy/db');
 const { transfer, updateProfile } = require('../../economy/accounts');
 const { RULES } = require('../../economy/kinds');
+const { titleContext, availableTitles, displayedTitle } = require('../../economy/available-titles');
 const {
-  money, me, ephemeral, stakeProblem, noMentions,
+  money, me, bankId, ephemeral, stakeProblem, noMentions, row, replyWithMessage,
 } = require('../shared');
+
+const NO_TITLE = 'aucun';
+const MAX_OPTIONS = 25; // limite de Discord pour un menu déroulant
 
 // Encaisse le prix puis applique la modification ; renvoie un message d'erreur ou null.
 function buy(interaction, account, price, fields) {
@@ -43,10 +50,39 @@ async function color(interaction) {
   return interaction.reply({ embeds: [embed], allowedMentions: noMentions });
 }
 
+// Menu des titres obtenus (les succès d'abord) ; le choix est enregistré, ou retiré avec « Aucun titre ».
+async function chooseTitle(interaction) {
+  const account = me(interaction);
+  const ctx = titleContext(getDatabase(), interaction.guildId, bankId(interaction));
+  const titles = availableTitles(ctx, account.user_id, account.balance).slice(0, MAX_OPTIONS - 1);
+  const current = displayedTitle(ctx, account);
+  const menu = new StringSelectMenuBuilder()
+    .setCustomId('titre')
+    .setPlaceholder('Choisis le titre affiché devant ton nom')
+    .addOptions(
+      { label: 'Aucun titre', value: NO_TITLE, default: !current },
+      ...titles.map((title, index) => ({ label: title.slice(0, 100), value: String(index), default: title === current })),
+    );
+  const message = await replyWithMessage(interaction, ephemeral({
+    content: `Titre actuel : ${current ? `« ${current} »` : 'aucun'}. Il s’affiche dans ton profil et le classement, tant que tu le détiens.`,
+    components: [row(menu)],
+  }));
+  const collector = message.createMessageComponentCollector({ componentType: ComponentType.StringSelect, time: 60000, max: 1 });
+  collector.on('collect', (select) => {
+    const choice = select.values[0] === NO_TITLE ? null : titles[Number(select.values[0])] ?? null;
+    updateProfile(getDatabase(), interaction.guildId, interaction.user.id, { title: choice });
+    return select.update({ content: choice ? `Ton titre est maintenant « ${choice} ».` : 'Tu n’affiches plus de titre.', components: [] });
+  });
+  collector.on('end', (collected) => {
+    if (!collected.size) interaction.editReply({ content: 'Choix du titre expiré : relance /titre.', components: [] }).catch(() => {});
+  });
+  return undefined;
+}
+
 module.exports = {
   name: 'personnalisation',
   title: 'Personnalisation',
-  description: 'Personnalise ton profil.',
+  description: 'Personnalise ton profil : description, couleur et titre affiché.',
   commands: [
     {
       data: new SlashCommandBuilder().setName('description').setDescription(`Change la description de ton profil (${RULES.description})`)
@@ -59,6 +95,10 @@ module.exports = {
         .addStringOption((option) => option.setName('couleur').setDescription('Couleur au format #RRGGBB').setRequired(true)
           .setMinLength(6).setMaxLength(7)),
       run: color,
+    },
+    {
+      data: new SlashCommandBuilder().setName('titre').setDescription('Choisis le titre affiché devant ton nom (gratuit, parmi ceux obtenus)'),
+      run: chooseTitle,
     },
   ],
 };

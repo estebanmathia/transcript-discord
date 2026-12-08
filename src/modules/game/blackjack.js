@@ -12,7 +12,7 @@ const {
 const {
   money, ephemeral, me, authorName, colorOf, stakeProblem, button, row, replyWithMessage, noMentions,
 } = require('../shared');
-const { holdPlayer, settleSolo } = require('./common');
+const { holdPlayer, settleSolo, achieve } = require('./common');
 
 const RESULTS = {
   blackjack: { title: 'Blackjack !', color: Colors.Gold },
@@ -71,6 +71,7 @@ async function blackjack(interaction) {
     const outcome = blackjackOutcome(player, dealer);
     const net = blackjackNet(outcome, bet);
     if (net !== 0) settleSolo(interaction, 'blackjack', net);
+    if (outcome === 'blackjack') achieve(interaction, 'blackjack');
     release();
 
     let reason = '';

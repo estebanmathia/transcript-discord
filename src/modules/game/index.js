@@ -7,6 +7,7 @@ const { justePrix } = require('./justeprix');
 const { blackjack } = require('./blackjack');
 const { mines } = require('./mines');
 const { hilo } = require('./hilo');
+const { crash } = require('./crash');
 
 const { classique, max } = RULES.roulettes;
 const stakeOption = (option) => option.setName('mise').setDescription(`Mise (${RULES.defaultStake} par défaut)`).setMinValue(1);
@@ -56,6 +57,13 @@ module.exports = {
       data: new SlashCommandBuilder().setName('hilo').setDescription('Quitte ou double : la carte suivante sera-t-elle plus haute ou plus basse ?')
         .addIntegerOption(stakeOption),
       run: hilo,
+    },
+    {
+      data: new SlashCommandBuilder().setName('crash').setDescription('Le multiplicateur grimpe : encaisse avant le crash !')
+        .addIntegerOption(stakeOption)
+        .addNumberOption((option) => option.setName('auto').setDescription('Encaisser automatiquement à ce multiplicateur (ex. 2,5)')
+          .setMinValue(1.01).setMaxValue(RULES.crash.maxMultiplier)),
+      run: crash,
     },
   ],
 };

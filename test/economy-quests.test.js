@@ -5,7 +5,7 @@ const { ensureAccount, transfer, balanceOf } = require('../src/economy/accounts'
 const {
   QUESTS, generateQuests, settleQuests, questBoard, questsOf, netGain,
 } = require('../src/economy/quests');
-const { GROUPS } = require('../src/economy/kinds');
+const { GROUPS, RULES } = require('../src/economy/kinds');
 
 const G = 'g';
 const BANK = 'bot';
@@ -80,9 +80,10 @@ test('victoires contre un adversaire : validée à 5, récompense versée une se
   });
   const done = settle(db);
   assert.equal(done.length, 1);
-  assert.equal(balanceOf(db, G, 'alice'), 50);
+  // Seule quête du jour d'Alice : elle touche aussi le bonus.
+  assert.equal(balanceOf(db, G, 'alice'), 50 + RULES.questBonus);
   assert.equal(settle(db).length, 0);
-  assert.equal(balanceOf(db, G, 'alice'), 50);
+  assert.equal(balanceOf(db, G, 'alice'), 50 + RULES.questBonus);
 });
 
 test('progression des autres quêtes', () => {
@@ -117,8 +118,61 @@ test('progression des autres quêtes', () => {
   assert.deepEqual(board('bob'), [['generosite', 0, false], ['main-sur-le-coeur', 200, true], ['rattus', 7, true]]);
   assert.deepEqual(board('carol'), [['accro-1', 5, true], ['bourgeois-2', 965, false]]);
 
-  const done = settle(db).map((entry) => entry.row.quest_key).sort();
+  const settled = settle(db);
+  const done = settled.map((entry) => entry.row.quest_key).sort();
   assert.deepEqual(done, ['accro-1', 'amour-du-jeu-1', 'david-goliath', 'main-sur-le-coeur', 'rattus', 'relooking']);
+  // Seule Alice a accompli toutes ses quêtes : un bonus, sur sa dernière quête.
+  assert.deepEqual(settled.filter((entry) => entry.bonus).map((entry) => [entry.row.user_id, entry.bonus]), [['alice', RULES.questBonus]]);
+});
+
+test('bonus des quêtes du jour : versé une seule fois, à la dernière quête accomplie', () => {
+  const db = setup();
+  give(db, 'alice', 'relooking');
+  give(db, 'alice', 'amour-du-jeu-1');
+  give(db, 'alice', 'rattus');
+  give(db, 'bob', 'relooking');
+  give(db, 'bob', 'rattus');
+  give(db, 'bob', 'accro-1', { kind: 'roulette' });
+  const quest = RULES.questBonus;
+  transfer(db, { guildId: G, receiverId: 'alice', kind: 'recompense', amount: 1000 });
+  transfer(db, { guildId: G, payerId: 'alice', kind: 'personnalisation', amount: 50 });
+  transfer(db, { guildId: G, payerId: 'alice', kind: 'bounto', amount: 100 });
+  transfer(db, { guildId: G, receiverId: 'bob', kind: 'recompense', amount: 1000 });
+  transfer(db, { guildId: G, payerId: 'bob', kind: 'personnalisation', amount: 50 });
+  for (let n = 0; n < 7; n++) transfer(db, { guildId: G, receiverId: 'bob', kind: 'heure', amount: 10 });
+
+  const first = settle(db);
+  assert.equal(first.length, 4);
+  assert.ok(first.every((entry) => !entry.bonus), 'deux quêtes sur trois : pas de bonus');
+  const alice = balanceOf(db, G, 'alice');
+  const bob = balanceOf(db, G, 'bob');
+
+  for (let n = 0; n < 7; n++) transfer(db, { guildId: G, receiverId: 'alice', kind: 'heure', amount: 0 });
+  const second = settle(db);
+  assert.deepEqual(second.map((entry) => [entry.row.quest_key, entry.bonus]), [['rattus', quest]]);
+  assert.equal(balanceOf(db, G, 'alice'), alice + 50 + quest);
+
+  // Plus rien à verser, ni pour le serveur, ni pour Alice seule (comme /quetes).
+  assert.deepEqual(settle(db), []);
+  assert.deepEqual(settleQuests(db, {
+    guildId: G, day: DAY, since: 0, bankId: BANK, userId: 'alice',
+  }), []);
+  assert.equal(balanceOf(db, G, 'alice'), alice + 50 + quest);
+  assert.equal(balanceOf(db, G, 'bob'), bob);
+});
+
+test('bonus des quêtes du jour validé par /quetes (un seul membre)', () => {
+  const db = setup();
+  give(db, 'alice', 'relooking');
+  give(db, 'alice', 'rattus');
+  transfer(db, { guildId: G, payerId: 'alice', kind: 'personnalisation', amount: 0 });
+  for (let n = 0; n < 7; n++) transfer(db, { guildId: G, receiverId: 'alice', kind: 'heure', amount: 0 });
+  const done = settleQuests(db, {
+    guildId: G, day: DAY, since: 0, bankId: BANK, userId: 'alice',
+  });
+  assert.deepEqual(done.map((entry) => entry.bonus ?? 0), [0, RULES.questBonus]);
+  assert.equal(balanceOf(db, G, 'alice'), 50 + 50 + RULES.questBonus);
+  assert.deepEqual(settle(db), []);
 });
 
 test('bilan de la journée', () => {
