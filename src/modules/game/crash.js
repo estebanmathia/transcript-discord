@@ -1,6 +1,6 @@
 // /crash : un multiplicateur grimpe à vue d'œil ; le joueur encaisse quand il veut, mais perd sa mise si le crash
 // arrive avant. Le point de crash est tiré au départ (marge de 3 %, comme les mines) et le multiplicateur double toutes
-// les 6 secondes. Avec l'option `auto`, le gain est encaissé tout seul dès que ce multiplicateur est atteint.
+// les 10 secondes. Avec l'option `auto`, le gain est encaissé tout seul dès que ce multiplicateur est atteint.
 const { ButtonStyle, ComponentType } = require('discord.js');
 const { RULES } = require('../../economy/kinds');
 const {

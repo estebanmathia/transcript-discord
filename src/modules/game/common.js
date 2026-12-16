@@ -18,7 +18,7 @@ function holdPlayer(interaction) {
 }
 
 // Une partie = une transaction avec le gain net : le joueur paie s'il perd, sinon il reçoit (0 compris).
-// La mise est engagée depuis le début de la partie : elle est due même si une amende a vidé le compte entre-temps.
+// La mise est engagée depuis le début de la partie : elle est due même si le compte a été vidé entre-temps.
 function settleSolo(interaction, kind, net) {
   return transfer(getDatabase(), {
     guildId: interaction.guildId,

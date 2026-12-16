@@ -43,15 +43,26 @@ test('les succès calculés sont débloqués d’après l’historique, banque e
   tx(db, { payerId: 'alice', receiverId: 'bob', kind: 'don', amount: 400 });
   tx(db, { receiverId: 'bob', kind: 'vendredi13', amount: 5000 });
   tx(db, { receiverId: 'bob', kind: 'recompense', amount: 10000 });
+  // Anciennes amendes en base : plus aucun succès ne les récompense.
   repeat(10, () => tx(db, { payerId: 'bob', receiverId: BANK, kind: 'amende', amount: 3 }));
 
   const unlocked = settleAchievements(db, { guildId: G, bankId: BANK, now: 5000 });
   assert.deepEqual(keysOf(db, 'alice'), ['assidu', 'jackpot', 'philanthrope']);
-  assert.deepEqual(keysOf(db, 'bob'), ['casier', 'fortune', 'vendredi-chanceux']);
+  assert.deepEqual(keysOf(db, 'bob'), ['fortune', 'vendredi-chanceux']);
   assert.deepEqual(keysOf(db, BANK), []);
-  assert.equal(unlocked.length, 6);
+  assert.equal(unlocked.length, 5);
   // Rien de nouveau au 2ᵉ passage.
   assert.deepEqual(settleAchievements(db, { guildId: G, bankId: BANK }), []);
+});
+
+test('le million : solde d’au moins 1 000 000', () => {
+  const db = setup();
+  tx(db, { receiverId: 'alice', kind: 'recompense', amount: 999999 });
+  settleAchievements(db, { guildId: G, bankId: BANK });
+  assert.deepEqual(keysOf(db, 'alice'), ['fortune']);
+  tx(db, { receiverId: 'alice', kind: 'recompense', amount: 1 });
+  settleAchievements(db, { guildId: G, bankId: BANK });
+  assert.deepEqual(keysOf(db, 'alice'), ['fortune', 'million']);
 });
 
 test('duels : série de 10 victoires et 100 affrontements', () => {

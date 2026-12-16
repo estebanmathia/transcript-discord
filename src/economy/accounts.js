@@ -1,8 +1,6 @@
-// Comptes et transactions : solde, transferts atomiques, amendes, verrou et paiements en attente.
+// Comptes et transactions : solde, transferts atomiques, verrou et paiements en attente.
 // La banque d'un serveur est le compte du bot dans ce serveur (son identifiant Discord est passé en paramètre).
 const { inTransaction } = require('./db');
-const { startOfDay } = require('./time');
-const { roundHalfEven } = require('./games');
 
 // Paiements confirmés par mot de passe en cours : « serveur:membre ». Gardé en mémoire pour qu'un
 // redémarrage du bot ne laisse jamais un compte bloqué.
@@ -56,7 +54,7 @@ function canPay(db, guildId, userId) {
 }
 
 // Déplace `amount` du payeur vers le bénéficiaire (null = système). Refuse si le payeur n'a pas assez,
-// sauf avec `allowDebt` (amendes). Le solde est vérifié et modifié dans la même transaction SQL.
+// sauf avec `allowDebt` (règlement des parties solo). Le solde est vérifié et modifié dans la même transaction SQL.
 function transfer(db, {
   guildId, payerId = null, receiverId = null, channelId = null, kind, amount, allowDebt = false, now = Date.now(),
 }) {
@@ -86,42 +84,7 @@ function countTransactions(db, {
   return db.prepare(`SELECT COUNT(*) AS n FROM transactions WHERE ${clauses.join(' AND ')}`).get(...params).n;
 }
 
-// Coût de la (n+1)ᵉ amende du jour : 3, puis ×1,5 à chaque nouvelle amende (arrondi comme en Python).
-function fineCost(previousFines) {
-  let cost = 3;
-  for (let i = 0; i < previousFines; i++) cost = roundHalfEven(cost * 1.5);
-  return cost;
-}
-
-// Amende versée à la banque, même si elle endette le membre ; un compte endetté est bloqué.
-function fine(db, {
-  guildId, userId, bankId, channelId = null, now = Date.now(),
-}) {
-  const count = countTransactions(db, {
-    guildId, payerId: userId, kind: 'amende', since: startOfDay(new Date(now)),
-  });
-  const cost = fineCost(count);
-  transfer(db, {
-    guildId, payerId: userId, receiverId: bankId, channelId, kind: 'amende', amount: cost, allowDebt: true, now,
-  });
-  const inDebt = balanceOf(db, guildId, userId) < 0;
-  if (inDebt) db.prepare('UPDATE accounts SET locked = 1 WHERE guild_id = ? AND user_id = ?').run(guildId, userId);
-  return { count, cost, next: fineCost(count + 1), inDebt };
-}
-
-// Annule la dernière amende du jour du membre (et rend l'argent). Renvoie false s'il n'en a pas.
-function removeLastFine(db, { guildId, userId, now = Date.now() }) {
-  const last = db.prepare(`SELECT * FROM transactions WHERE guild_id = ? AND payer_id = ? AND kind = 'amende' AND created_at >= ?
-    ORDER BY created_at DESC, id DESC LIMIT 1`).get(guildId, userId, startOfDay(new Date(now)));
-  if (!last) return false;
-  inTransaction(db, () => {
-    db.prepare('DELETE FROM transactions WHERE id = ?').run(last.id);
-    db.prepare('UPDATE accounts SET balance = balance + ? WHERE guild_id = ? AND user_id = ?').run(last.amount, guildId, last.payer_id);
-    if (last.receiver_id) db.prepare('UPDATE accounts SET balance = balance - ? WHERE guild_id = ? AND user_id = ?').run(last.amount, guildId, last.receiver_id);
-  });
-  return true;
-}
-
+// Débloque un compte (bloqué autrefois par une amende qui l'endettait).
 function unlock(db, guildId, userId) {
   db.prepare('UPDATE accounts SET locked = 0 WHERE guild_id = ? AND user_id = ?').run(guildId, userId);
 }
@@ -148,9 +111,6 @@ module.exports = {
   isPlaying,
   transfer,
   countTransactions,
-  fineCost,
-  fine,
-  removeLastFine,
   unlock,
   updateProfile,
 };

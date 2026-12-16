@@ -3,15 +3,12 @@ const assert = require('node:assert/strict');
 const { openDatabase } = require('../src/economy/db');
 const { ensureAccount, transfer } = require('../src/economy/accounts');
 const {
-  wealthTitle, fineTitle, loadAggregates, titlesFor,
+  wealthTitle, loadAggregates, titlesFor,
 } = require('../src/economy/titles');
 
-test('titres de richesse et d’amendes selon les paliers', () => {
+test('titres de richesse selon les paliers', () => {
   assert.deepEqual([-1, 0, 150, 999, 1500, 4000, 9000, 50000, 200000].map(wealthTitle), [
     'Endetté', 'Flambeur', 'Fauché', 'Plébéien', 'Paysan', 'Jeune entrepreneur', 'Bourgeois', 'Ultra riche', 'Roi Midas',
-  ]);
-  assert.deepEqual([0, 5, 20, 60, 120, 180, 500].map(fineTitle), [
-    'Citoyen modèle', 'Petite frappe', 'Récidiviste', 'Délinquant', 'Criminel recherché', 'Danger public', 'Hors de contrôle',
   ]);
 });
 
@@ -29,6 +26,7 @@ test('titres calculés sur l’historique du serveur', () => {
   pay('alice', 'bob', 'don', 5);
   pay('alice', 'carol', 'don', 5);
   pay('carol', 'bob', 'don', 5);
+  // Anciennes amendes en base : elles ne donnent plus aucun titre.
   pay('bob', 'bot', 'amende', 3);
   pay('bob', 'bot', 'amende', 4);
   pay('carol', 'bot', 'amende', 3);
@@ -41,11 +39,11 @@ test('titres calculés sur l’historique du serveur', () => {
       userId, balance, players, aggregates: loadAggregates(db, G),
     });
   };
-  assert.deepEqual(titles('alice'), ['Plébéien','Cœur sur la main', 'Maître dueliste', 'Guerrier légendaire', 'Extorcator', 'Citoyen modèle']);
+  assert.deepEqual(titles('alice'), ['Plébéien', 'Cœur sur la main', 'Maître dueliste', 'Guerrier légendaire', 'Extorcator']);
   assert.deepEqual(titles('bob'), [
-    'Endetté', 'Maître dueliste', 'Expert en seum', 'Ruiné en un jour', 'Petite frappe : Al Capone',
+    'Endetté', 'Maître dueliste', 'Expert en seum', 'Ruiné en un jour',
   ]);
   assert.deepEqual(titles('carol'), [
-    'Endetté', 'Grippe-sou', 'Pacifiste', 'L’audace incarnée', 'Accro au jeu', 'Petite frappe', 'Novice (roulette)',
+    'Endetté', 'Grippe-sou', 'Pacifiste', 'L’audace incarnée', 'Accro au jeu', 'Novice (roulette)',
   ]);
 });

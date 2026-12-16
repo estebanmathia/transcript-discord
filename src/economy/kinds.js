@@ -20,7 +20,6 @@ const KINDS = {
   hilo: 'quitte ou double',
   course: 'course d’escargots',
   crash: 'crash',
-  amende: 'amende',
   recompense: 'récompense',
   personnalisation: 'personnalisation',
   quete: 'quête',
@@ -70,7 +69,7 @@ const RULES = {
   course: { length: 15, frameDelay: 1000 },
   // Crash : même marge et même plafond que les mines ; le multiplicateur double toutes les `doublingMs`.
   crash: {
-    edge: 0.03, maxMultiplier: 50, doublingMs: 6000, frameDelay: 1000,
+    edge: 0.03, maxMultiplier: 50, doublingMs: 10000, frameDelay: 1000,
   },
   // Niveaux : XP par source (plafonds par jour pour les parties et les jets), seuil du niveau L : base × L × (L − 1),
   // récompense du passage au niveau L : reward × L, et titres de palier.

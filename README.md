@@ -291,8 +291,8 @@ Tout passe par des commandes slash ; `/aide` liste les modules et
 `/aide module:Jeux` détaille un module. Un compte est créé à la première
 commande ; il démarre à 0, commencez donc par `/daily`.
 
-La **banque** du serveur est le compte du bot : elle reçoit les amendes et une
-part de chaque `/heure`, et paie les récompenses des admins et la loterie.
+La **banque** du serveur est le compte du bot : elle reçoit une part de chaque
+`/heure`, et paie les récompenses des admins et la loterie.
 
 ### Gains
 
@@ -321,7 +321,7 @@ annoncé dans le salon d'annonces.
 | `/blackjack [mise]` | Blackjack contre le croupier : Tirer, Rester ou Doubler (à deux cartes). Le croupier tire jusqu'à 17. Victoire : la mise est gagnée ; blackjack d'entrée : 1,5 fois la mise ; égalité : rien ne change. |
 | `/mines [mise] [bombes]` | Grille de 20 cases dont 3 bombes par défaut (1 à 10). Chaque case sûre fait grimper le multiplicateur ; encaissez quand vous voulez, une bombe fait perdre la mise. |
 | `/hilo [mise]` | Quitte ou double : pariez que la carte suivante sera plus haute ou plus basse. Chaque bon pari multiplie le gain (multiplicateur affiché sur le bouton) ; même valeur, on continue ; mauvais pari, la mise est perdue. |
-| `/crash [mise] [auto]` | Le multiplicateur grimpe (×2 toutes les 6 secondes) jusqu'à un point de crash tiré au départ : encaissez avant le crash pour gagner la mise × le multiplicateur, sinon elle est perdue. `auto` (de 1,01 à 50) encaisse automatiquement à ce multiplicateur. |
+| `/crash [mise] [auto]` | Le multiplicateur grimpe (×2 toutes les 10 secondes) jusqu'à un point de crash tiré au départ : encaissez avant le crash pour gagner la mise × le multiplicateur, sinon elle est perdue. `auto` (de 1,01 à 50) encaisse automatiquement à ce multiplicateur. |
 
 Les mines, le quitte ou double et le crash gardent 3 % de marge pour la banque,
 et leur multiplicateur est plafonné à ×50 : la partie est alors encaissée
@@ -333,7 +333,7 @@ crash, la mise est réservée : impossible de payer ou de lancer un autre jeu
 avant la fin. Sans réponse pendant une minute, le blackjack reste sur la main en
 cours, et les mines et le quitte ou double encaissent le gain (ou annulent la
 partie sans frais si rien n'a encore été gagné) ; une partie de crash dure au
-plus 34 secondes.
+plus 57 secondes.
 
 ### Duels
 
@@ -405,12 +405,12 @@ annoncés dans le salon d'annonces :
 | 📅 Assidu | Récupérer 30 fois `/daily`. |
 | 🤝 Philanthrope | Donner au moins 1 000 au total avec `/payer`. |
 | 💰 Fortune faite | Avoir un solde d'au moins 10 000. |
+| 🤑 Moi j'ai fait le million | Avoir un solde d'au moins 1 000 000. |
 | 🏅 Aventurier | Accomplir 50 quêtes. |
 | 🎲 Lanceur fou | Lancer les dés 500 fois. |
 | ✨ Critique en séance | Faire un 20 naturel pendant une transcription. |
 | 🎙️ Rôliste | Participer à 10 séances transcrites. |
 | 🕹️ Touche-à-tout | Jouer au moins une fois à chaque jeu. |
-| 🚨 Casier chargé | Recevoir 10 amendes. |
 | 🍀 Vendredi chanceux | Gagner au moins 5 000 au vendredi 13. |
 
 Avec `/titre`, chacun choisit le titre affiché à côté de son nom : un succès
@@ -431,9 +431,7 @@ ajuster qui les voit dans **Paramètres du serveur → Intégrations**) :
 | `/config voir` | Réglages actuels. |
 | `/config salon type salon` | Choisit le salon des **annonces** (loterie, quêtes accomplies, succès, niveaux, fun fact), des **idées** ou des **bugs** ; sans salon, le réglage est retiré. |
 | `/config role-jeux [role]` | Rôle mentionné pour les défis ouverts (`/duel` sans adversaire, `/battleroyale`, `/payer-hasard`…). |
-| `/amende membre` | Amende progressive versée à la banque : 3 pièces, puis ×1,5 à chaque nouvelle amende du jour. Un membre endetté est bloqué. |
-| `/annuler-amende membre` | Annule et rembourse la dernière amende du jour. |
-| `/debloquer membre` | Débloque un compte bloqué après une dette. |
+| `/debloquer membre` | Débloque un compte bloqué par une ancienne amende. |
 | `/recompense membre montant` | Récompense un membre avec l'argent de la banque. |
 
 Tout le monde peut proposer une idée avec `/idee` ou signaler un bug avec
@@ -501,13 +499,13 @@ src/
 │   ├── quetes/            /quetes
 │   ├── custom/            /description, /couleur, /titre
 │   ├── graph/             /graphique
-│   ├── admin/             /amende, /recompense, /config, /idee, /bug… et info inutile du jour
+│   ├── admin/             /recompense, /debloquer, /config, /idee, /bug… et info inutile du jour
 │   ├── help/              /aide, /presentation
 │   ├── transcription/     /transcription
 │   └── dice/              /roll, /des stats, /des classement, /des historique
 ├── economy/               règles de l'économie, sans Discord
 │   ├── db.js              base SQLite (node:sqlite) et schéma
-│   ├── accounts.js        comptes, transferts, amendes, verrou
+│   ├── accounts.js        comptes, transferts, verrou
 │   ├── kinds.js           types de transactions et barème (montants, probabilités, délais)
 │   ├── games.js           roulette, juste prix, pierre-feuille-ciseaux, mines, crash, course d'escargots, tirages
 │   ├── cards.js           cartes à jouer : blackjack, quitte ou double

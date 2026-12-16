@@ -34,6 +34,16 @@ function board({
   return rows;
 }
 
+// Grille en texte pour la console du bot (même disposition que les boutons) : B bombe, D diamant (case sûre).
+function consoleGrid(traps) {
+  const lines = [];
+  for (let start = 0; start < RULES.mines.cells; start += COLUMNS) {
+    const cells = Array.from({ length: COLUMNS }, (_, k) => (traps.has(start + k) ? 'B' : 'D'));
+    lines.push(`  ${cells.join(' ')}`);
+  }
+  return lines.join('\n');
+}
+
 async function mines(interaction) {
   const stake = interaction.options.getInteger('mise') ?? RULES.defaultStake;
   const bombs = interaction.options.getInteger('bombes') ?? RULES.mines.defaultBombs;
@@ -45,6 +55,7 @@ async function mines(interaction) {
   const safeCells = cells - bombs;
   const name = authorName(interaction);
   const traps = pickDistinct(bombs, cells);
+  console.log(`Mines de ${name} (${plural(bombs, 'bombe')}, mise ${stake}) :\n${consoleGrid(traps)}`);
   const revealed = new Set();
   let finished = false;
   const release = holdPlayer(interaction);

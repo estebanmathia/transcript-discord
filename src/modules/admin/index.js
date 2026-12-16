@@ -1,12 +1,10 @@
-// Module « Administration » : amendes et récompenses (permission « Gérer le serveur »), réglages du serveur,
-// idées et signalements de bugs (ouverts à tous).
+// Module « Administration » : récompenses et déblocage de comptes (permission « Gérer le serveur »), réglages du
+// serveur, idées et signalements de bugs (ouverts à tous).
 const {
   SlashCommandBuilder, EmbedBuilder, Colors, PermissionFlagsBits, ChannelType, ButtonStyle, ComponentType,
 } = require('discord.js');
 const { getDatabase } = require('../../economy/db');
-const {
-  fine, removeLastFine, unlock, transfer, balanceOf,
-} = require('../../economy/accounts');
+const { unlock, transfer, balanceOf } = require('../../economy/accounts');
 const { getSettings, setSetting } = require('../../economy/settings');
 const { RULES } = require('../../economy/kinds');
 const {
@@ -31,23 +29,6 @@ async function humanTarget(interaction) {
   return target;
 }
 
-async function fineCommand(interaction) {
-  const target = await humanTarget(interaction);
-  if (!target) return undefined;
-  const result = fine(getDatabase(), {
-    guildId: interaction.guildId, userId: target.user.id, bankId: bankId(interaction), channelId: interaction.channelId,
-  });
-  const rank = result.count + 1;
-  return interaction.reply({
-    content: `${target.user}, ce n’est pas bien : c’est ta ${rank}${rank === 1 ? 're' : 'e'} amende aujourd’hui. `
-      + `Elle t’a coûté ${money(result.cost)} et la prochaine coûtera ${money(result.next)}.\n`
-      + (result.inDebt
-        ? 'Te voilà endetté : ton compte est bloqué jusqu’à ce qu’un admin le débloque avec /debloquer.'
-        : 'Attention, on s’endette vite !'),
-    allowedMentions: { users: [target.user.id] },
-  });
-}
-
 async function rewardCommand(interaction) {
   const target = await humanTarget(interaction);
   if (!target) return undefined;
@@ -65,16 +46,6 @@ async function rewardCommand(interaction) {
   return interaction.reply({
     content: `Félicitations ${target.user}, voici ta récompense de ${money(amount)} ! Ton compte s’élève à ${money(balanceOf(db, interaction.guildId, target.user.id))}.`,
     allowedMentions: { users: [target.user.id] },
-  });
-}
-
-async function cancelFine(interaction) {
-  const target = await humanTarget(interaction);
-  if (!target) return undefined;
-  const removed = removeLastFine(getDatabase(), { guildId: interaction.guildId, userId: target.user.id });
-  return interaction.reply({
-    content: removed ? `La dernière amende de ${target.name} a été annulée et remboursée.` : `${target.name} n’a reçu aucune amende aujourd’hui.`,
-    allowedMentions: noMentions,
   });
 }
 
@@ -176,25 +147,13 @@ const textOption = (description) => (option) => option.setName('texte').setDescr
 module.exports = {
   name: 'administration',
   title: 'Administration',
-  description: 'Amendes, récompenses et réglages (permission « Gérer le serveur »), idées et bugs (tous).',
+  description: 'Récompenses, déblocage et réglages (permission « Gérer le serveur »), idées et bugs (tous).',
   commands: [
-    {
-      data: adminOnly(new SlashCommandBuilder().setName('amende').setDescription('Amende progressive (3, puis ×1,5 à chaque amende du jour)')
-        .addUserOption(memberOption)),
-      run: fineCommand,
-      admin: true,
-    },
     {
       data: adminOnly(new SlashCommandBuilder().setName('recompense').setDescription('Récompense un membre avec l’argent de la banque du serveur')
         .addUserOption(memberOption)
         .addIntegerOption((option) => option.setName('montant').setDescription('Montant de la récompense').setRequired(true).setMinValue(1))),
       run: rewardCommand,
-      admin: true,
-    },
-    {
-      data: adminOnly(new SlashCommandBuilder().setName('annuler-amende').setDescription('Annule et rembourse la dernière amende du jour d’un membre')
-        .addUserOption(memberOption)),
-      run: cancelFine,
       admin: true,
     },
     {

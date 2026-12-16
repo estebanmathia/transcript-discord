@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { openDatabase } = require('../src/economy/db');
 const {
-  ensureAccount, balanceOf, transfer, canPay, setPending, setPlaying, isPlaying, fine, fineCost, removeLastFine, unlock, countTransactions,
+  ensureAccount, balanceOf, transfer, canPay, setPending, setPlaying, isPlaying, unlock, countTransactions,
   listMembers,
 } = require('../src/economy/accounts');
 const { runLottery } = require('../src/economy/lottery');
@@ -70,31 +70,13 @@ test('canPay : dette, compte bloqué ou paiement en attente', () => {
   assert.equal(canPay(db, G, 'alice'), true);
 });
 
-test('coût progressif des amendes : 3 puis ×1,5 arrondi à chaque étape', () => {
-  assert.deepEqual([0, 1, 2, 3, 4, 5].map(fineCost), [3, 4, 6, 9, 14, 21]);
-});
-
-test('amende : versée à la banque, endettement et verrou, puis annulation', () => {
+test('un compte bloqué ne peut plus payer jusqu’à son déblocage', () => {
   const db = setup();
   transfer(db, { guildId: G, receiverId: 'alice', kind: 'daily', amount: 4 });
-  const first = fine(db, { guildId: G, userId: 'alice', bankId: BANK });
-  assert.deepEqual(first, {
-    count: 0, cost: 3, next: 4, inDebt: false,
-  });
-  const second = fine(db, { guildId: G, userId: 'alice', bankId: BANK });
-  assert.equal(second.cost, 4);
-  assert.equal(second.inDebt, true);
-  assert.equal(balanceOf(db, G, 'alice'), -3);
-  assert.equal(balanceOf(db, G, BANK), 7);
+  db.prepare('UPDATE accounts SET locked = 1 WHERE guild_id = ? AND user_id = ?').run(G, 'alice');
   assert.equal(canPay(db, G, 'alice'), false);
-
-  assert.equal(removeLastFine(db, { guildId: G, userId: 'alice' }), true);
-  assert.equal(balanceOf(db, G, 'alice'), 1);
-  assert.equal(balanceOf(db, G, BANK), 3);
-  assert.equal(canPay(db, G, 'alice'), false, 'le verrou reste jusqu’au déblocage');
   unlock(db, G, 'alice');
   assert.equal(canPay(db, G, 'alice'), true);
-  assert.equal(removeLastFine(db, { guildId: G, userId: 'bob' }), false);
 });
 
 test('loterie : la cagnotte des /heure du jour revient à un participant', () => {

@@ -21,16 +21,6 @@ function wealthTitle(balance) {
   return 'Roi Midas';
 }
 
-function fineTitle(count) {
-  if (count === 0) return 'Citoyen modèle';
-  if (count < 10) return 'Petite frappe';
-  if (count < 50) return 'Récidiviste';
-  if (count < 100) return 'Délinquant';
-  if (count < 150) return 'Criminel recherché';
-  if (count < 200) return 'Danger public';
-  return 'Hors de contrôle';
-}
-
 // Agrégats SQL : une ligne par (type, payeur, bénéficiaire) avec le nombre et le plus gros montant.
 function loadAggregates(db, guildId) {
   return db.prepare(`SELECT kind, payer_id, receiver_id, COUNT(*) AS n, MAX(amount) AS max_amount
@@ -92,11 +82,6 @@ function titlesFor({
   const roulette = countsByUser(aggregates, ['roulette', 'maxroulette'], players);
   if (maxOf(roulette, 'total') > 0 && roulette.get(userId)?.total === maxOf(roulette, 'total')) titles.push('Accro au jeu');
 
-  const fines = countsByUser(aggregates, ['amende'], players);
-  const myFines = fines.get(userId)?.paid ?? 0;
-  const topFined = maxOf(fines, 'paid') > 0 && myFines === maxOf(fines, 'paid');
-  titles.push(`${fineTitle(myFines)}${topFined ? ' : Al Capone' : ''}`);
-
   for (const kind of [...GROUPS.jeux, ...GROUPS.affrontements]) {
     const played = countsByUser(aggregates, [kind], [userId]).get(userId).total;
     const level = MASTERY.filter((step) => played >= step.count).pop();
@@ -115,5 +100,5 @@ function bestMastery(titles) {
 }
 
 module.exports = {
-  wealthTitle, fineTitle, loadAggregates, titlesFor, isMastery, bestMastery,
+  wealthTitle, loadAggregates, titlesFor, isMastery, bestMastery,
 };

@@ -65,6 +65,10 @@ const ACHIEVEMENTS = [
     holders: atLeast('SELECT user_id, balance AS n FROM accounts WHERE guild_id = :guild', 10000),
   },
   {
+    key: 'million', emoji: '🤑', name: 'Moi j’ai fait le million', description: 'Avoir un solde d’au moins 1 000 000.',
+    holders: atLeast('SELECT user_id, balance AS n FROM accounts WHERE guild_id = :guild', 1000000),
+  },
+  {
     key: 'aventurier', emoji: '🏅', name: 'Aventurier', description: 'Accomplir 50 quêtes du jour.',
     holders: atLeast('SELECT user_id, COUNT(*) AS n FROM daily_quests WHERE guild_id = :guild AND done = 1 GROUP BY user_id', 50),
   },
@@ -86,11 +90,6 @@ const ACHIEVEMENTS = [
     key: 'touche-a-tout', emoji: '🕹️', name: 'Touche-à-tout', description: 'Jouer au moins une fois à chaque jeu.',
     holders: atLeast(`SELECT user_id, COUNT(DISTINCT kind) AS n FROM (${PARTICIPATION(quoted(GROUPS.jeux))}) GROUP BY user_id`,
       GROUPS.jeux.length),
-  },
-  {
-    key: 'casier', emoji: '🚨', name: 'Casier chargé', description: 'Recevoir 10 amendes.',
-    holders: atLeast(`SELECT payer_id AS user_id, COUNT(*) AS n FROM transactions
-      WHERE guild_id = :guild AND kind = 'amende' AND payer_id IS NOT NULL GROUP BY payer_id`, 10),
   },
   {
     key: 'vendredi-chanceux', emoji: '🍀', name: 'Vendredi chanceux', description: 'Gagner au moins 5 000 un vendredi 13.',

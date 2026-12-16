@@ -3,7 +3,7 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 const { getDatabase } = require('../../economy/db');
 const { KINDS, STAT_GAMES, label } = require('../../economy/kinds');
-const { countTransactions, balanceOf } = require('../../economy/accounts');
+const { balanceOf } = require('../../economy/accounts');
 const { memberGameStats, leaderboard } = require('../../economy/stats');
 const { isMastery, bestMastery } = require('../../economy/titles');
 const { startOfDay } = require('../../economy/time');
@@ -87,14 +87,12 @@ function xpText(xp) {
   return sources.map(([name, value]) => `${name} : ${formatNumber(value ?? 0)}`).join('\n');
 }
 
-function summary(db, interaction, target) {
-  const { guildId } = interaction;
+function summary(target) {
   const { account } = target;
-  const fines = countTransactions(db, { guildId, payerId: account.user_id, kind: 'amende' });
   const security = account.security_hash
     ? `Paiements d’au moins ${account.security_percent} % du solde protégés par mot de passe`
     : 'Aucune sécurité sur les paiements';
-  return `${security} · ${fines} amende${fines > 1 ? 's' : ''}${account.locked ? ' · compte bloqué' : ''}`;
+  return `${security}${account.locked ? ' · compte bloqué' : ''}`;
 }
 
 async function profile(interaction) {
@@ -115,7 +113,7 @@ async function profile(interaction) {
     .setColor(colorOf(account))
     .setTitle(`Profil de ${target.name}${title ? ` · « ${title} »` : ''}`.slice(0, 256))
     .setThumbnail(target.user.displayAvatarURL())
-    .setDescription(`${levelText(level)}\n${summary(db, interaction, target)}`)
+    .setDescription(`${levelText(level)}\n${summary(target)}`)
     .addFields(
       { name: 'Titres', value: titlesText(computedTitles(ctx, account.user_id, account.balance), full), inline: full },
       { name: 'Succès', value: achievementsText(achievementsOf(db, guildId, account.user_id)), inline: full },
@@ -165,7 +163,7 @@ async function detail(interaction) {
   const embed = new EmbedBuilder()
     .setColor(colorOf(target.account))
     .setTitle(`${target.name} : ${label(kind)}`)
-    .setDescription(summary(db, interaction, target))
+    .setDescription(summary(target))
     .addFields(
       { name: capitalize(label(kind)), value: gameText(stats) },
       { name: 'Face à chaque membre (victoires/défaites/total)', value: opponents.join('\n') || 'Aucun échange avec un autre membre.' },

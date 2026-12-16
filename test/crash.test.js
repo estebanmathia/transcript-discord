@@ -42,13 +42,13 @@ test('la banque garde 3 % quelle que soit la stratégie', () => {
   }
 });
 
-test('le multiplicateur double toutes les 6 secondes, et l’inverse donne le temps', () => {
+test('le multiplicateur double toutes les 10 secondes, et l’inverse donne le temps', () => {
   assert.equal(crashMultiplierAt(0), 1);
   assert.equal(crashMultiplierAt(-500), 1);
-  assert.equal(crashMultiplierAt(6000), 2);
-  assert.equal(crashMultiplierAt(12000), 4);
+  assert.equal(crashMultiplierAt(10000), 2);
+  assert.equal(crashMultiplierAt(20000), 4);
   assert.ok(Math.abs(crashTimeOf(crashMultiplierAt(4321)) - 4321) < 1e-6);
-  // Le plafond ×50 est atteint en un peu moins de 34 secondes.
-  assert.ok(crashTimeOf(RULES.crash.maxMultiplier) < 34000);
+  // Le plafond ×50 est atteint en un peu moins de 57 secondes.
+  assert.ok(crashTimeOf(RULES.crash.maxMultiplier) < 57000);
   assert.equal(multiplied(20, 1.87), 37);
 });

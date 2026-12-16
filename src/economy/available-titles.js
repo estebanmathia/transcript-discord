@@ -1,5 +1,5 @@
 // Titres qu'un membre peut afficher devant son nom (/titre) : succès, palier de niveau et titres calculés (argent,
-// duels, amendes, dés… avec seulement la meilleure maîtrise). Un titre calculé peut se perdre (« Roi Midas ») :
+// duels, dés… avec seulement la meilleure maîtrise). Un titre calculé peut se perdre (« Roi Midas ») :
 // il n'est affiché que tant que le membre le détient, et réapparaît s'il le regagne.
 const { listMembers } = require('./accounts');
 const {
@@ -22,7 +22,7 @@ function titleContext(db, guildId, bankId) {
 
 const achievementTitle = (achievement) => `${achievement.emoji} ${achievement.name}`;
 
-// Titres calculés (argent, dons, duels, amendes, maîtrises, dés), comme dans le profil.
+// Titres calculés (argent, dons, duels, maîtrises, dés), comme dans le profil.
 function computedTitles(ctx, userId, balance) {
   return [
     ...titlesFor({
